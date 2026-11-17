@@ -8,7 +8,7 @@
 
 Regenerate with `node scripts/issue.js regen-doc`.
 
-Source: two human reports from real usage (2026-11-08) plus defects found by the main session. 39 registered, 38 done, 1 open.
+Source: two human reports from real usage (2026-11-08) plus defects found by the main session. 39 registered, 38 done, 1 open, 0 reopen events.
 
 | id | status | title | reply |
 |---|---|---|---|
@@ -73,3 +73,7 @@ asserting "still open", and never report a partial fix as done.
 4. No new issue -> `no-new --reason`, still a ledger event.
 5. I1 in the Stop hook blocks a turn that leaves the ledger untouched.
 6. Only the main session closes an issue, after pasted verification evidence.
+7. Reopen with evidence: `node scripts/issue.js reopen <id> --evidence "..."`
+   requeues the issue and persists the prior status, the evidence and the note.
+   The reopen count is the overturn rate. A reversal without a reopen record is
+   a reversal this ledger cannot audit - reversals no longer live in memory.

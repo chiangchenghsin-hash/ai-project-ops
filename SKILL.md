@@ -76,6 +76,61 @@ minutes, and a stop after two failed attempts on the same item (hand back
 with the stuck evidence). The main session pings once on silence, then
 re-plans. A handback without pasted command output is not a handback.
 
+Capability ceiling (query beats inference): when a problem exceeds the
+current model's measured ability - repeated failed attempts, unknown
+vendor internals, anything you catch yourself guessing - stop reasoning
+from priors and go look it up: docs, source code, search, the vendor's
+own error text. Two failed attempts already force a stop under
+checkpoint discipline. When the lookup also fails and the item is truly
+beyond reach, do not stall and do not fabricate - hand the human a
+ready-to-paste prompt for a stronger outside model carrying: the goal,
+the exact failure evidence, what was ruled out, and the question to
+ask.
+
+Dispatch gate (measure before you fan out): before any parallel dispatch,
+run five checks and paste the numbers into the brief.
+1. Solo baseline first. Measure the single agent on the models actually
+   in use, per effort tier, before any fan-out. Benchmark and research
+   numbers are reference only, never the baseline. A stronger solo at
+   higher effort usually beats adding agents.
+2. Parallelism check. Split work by files, not features. Check the share
+   of contradictory tasks first. If two agents must converse to finish,
+   the task is not parallel - keep it solo.
+3. Cost gate. Multi-agent runs cost about 15x chat tokens; measured team
+   cost is 1.8-5.1x solo. Fan out only when the task value exceeds that.
+4. Threshold gate. Once the solo baseline passes about 45%, adding agents
+   yields diminishing or negative returns - invest in the solo instead.
+5. Metering gate. While parallel, record per-agent tokens, tool calls,
+   wall clock, retries and integration failures. Without these numbers
+   there is no "was it worth it".
+
+Dispatch economy (session shape): default to brief + data on disk +
+one-shot short sessions. Use ONE long accumulating session only when
+the turns share state that cannot live on disk. Measured (A-8,
+2026-11-17): the same three tasks cost 2.84 USD one-shot vs 5.05 USD
+in accumulating sessions (-43.7%) at equal quality (12/12 strict pass
+in both regimes). In a long session the per-turn cost rises with turn
+index even while fresh input falls - accumulation is paid as growing
+cache-read plus the rising price of later context. Keep session state
+on disk; keep sessions short.
+
+Worktree conventions (parallel writers): one worktree, one branch, one
+agent; split work by files; order layers by dependency; resolve conflicts
+in the worker worktree, never on main. A worktree bounds where edits land,
+not what a process can reach - it is a placement boundary, not a sandbox.
+Terminal merge authority stays human.
+
+Measurement campaign gate (multi-run benchmark rounds): 1. Smoke one run
+that makes at least one real tool call before launching any matrix -
+protocol breaks (e.g. the tool_definition vs tool_reference interop break)
+surface only at the first tool_result handoff, so probes that never call a
+tool prove nothing, and the line's env fix (e.g. ENABLE_TOOL_SEARCH=false
+for DeepSeek-routed children) rides in the child env. 2. Archive brick
+rounds as separate evidence; never mix them into the results table. 3.
+Check cost anatomy before scaling: per-run scaffolding (system prompt +
+tool schemas) usually dominates task tokens - cut effort tiers and merge
+tasks before adding runs. Meter every run from its own usage fields.
+
 ## 3. Token/cost metering (never estimate by hand)
 
 - All spend numbers come from scripts reading your meter DB read-only (via a

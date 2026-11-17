@@ -8,11 +8,14 @@
  * Stop hook checks. It best-effort mirrors into SQLite only when the DB already
  * exists; it never creates a database as a side effect.
  * CONDITIONS: Node >= 18. Root = AIOPS_ROOT or the parent of scripts/.
- * Commands: list | add | update | close | no-new | regen-doc. Exit 0 on
- * success, 1 on bad input, 2 on ledger write failure. Every write appends to
- * docs/evidence/issue-delta.json. Never edits docs/TASK-LOG.md (main session
- * owns it). Set AIOPS_SESSION to override the session id.
- * VERSION: 1.2.0 - regen-doc: renders docs/DISCIPLINE-ISSUES.md from
+ * Commands: list | add | update | close | reopen | no-new | regen-doc. Exit 0
+ * on success, 1 on bad input, 2 on ledger write failure. Every write appends
+ * to docs/evidence/issue-delta.json. Never edits docs/TASK-LOG.md (main
+ * session owns it). Set AIOPS_SESSION to override the session id.
+ * VERSION: 1.3.0 - reopen: requeue an issue with persisted rationale (prior
+ * status + evidence + note + session per reopen event) for overturn tracking;
+ * regen-doc rule 7 documents it.
+ * 1.2.0 - regen-doc: renders docs/DISCIPLINE-ISSUES.md from
  * docs/evidence/issues.json (counts and row table derived, deterministic).
  * 1.1.0 - I-028: the SQLite mirror upserts (INSERT missing rows,
  * refresh existing ones) through db.js upsertIssue, so every add/update/close
@@ -90,7 +93,8 @@ function cell(v) {
 }
 function counts(data) {
   const open = data.issues.filter(i => i.status !== 'done').length;
-  return { total: data.issues.length, done: data.issues.length - open, open };
+  const reopens = data.issues.reduce((n, i) => n + (i.reopens ? i.reopens.length : 0), 0);
+  return { total: data.issues.length, done: data.issues.length - open, open, reopens };
 }
 /* Deterministic: no timestamps, ledger order preserved, every number derived
    from docs/evidence/issues.json. */
@@ -109,7 +113,7 @@ function renderDoc(data) {
 
 Regenerate with \`node scripts/issue.js regen-doc\`.
 
-Source: two human reports from real usage (2026-11-08) plus defects found by the main session. ${c.total} registered, ${c.done} done, ${c.open} open.
+Source: two human reports from real usage (2026-11-08) plus defects found by the main session. ${c.total} registered, ${c.done} done, ${c.open} open, ${c.reopens} reopen events.
 
 ${table}
 OPEN = ${c.open}.
@@ -134,6 +138,10 @@ asserting "still open", and never report a partial fix as done.
 4. No new issue -> \`no-new --reason\`, still a ledger event.
 5. I1 in the Stop hook blocks a turn that leaves the ledger untouched.
 6. Only the main session closes an issue, after pasted verification evidence.
+7. Reopen with evidence: \`node scripts/issue.js reopen <id> --evidence "..."\`
+   requeues the issue and persists the prior status, the evidence and the note.
+   The reopen count is the overturn rate. A reversal without a reopen record is
+   a reversal this ledger cannot audit - reversals no longer live in memory.
 `;
 }
 
@@ -195,7 +203,29 @@ function main() {
     console.log('PASS  issue ' + cmd + ' :: ' + a.id + ' | ' + mirrorSQLite(it));
     return 0;
   }
-  console.error('usage: issue.js list|add|update|close|no-new|regen-doc [--id --title --source --detail --reply --status --urgent --enddate --reason]');
+  if (cmd === 'reopen') {
+    if (!a.id || !a.evidence) {
+      console.error('reopen requires --id and --evidence (the reopen rationale is persisted, not optional)');
+      return 1;
+    }
+    const it = data.issues.find(i => i.id === String(a.id));
+    if (!it) { console.error('issue not found: ' + a.id); return 1; }
+    it.reopens = it.reopens || [];
+    it.reopens.push({
+      ts: new Date().toISOString(), session_id: SESSION,
+      prior_status: it.status, evidence: String(a.evidence),
+      note: String(a.note || ''),
+    });
+    it.status = 'open';
+    it.updated = new Date().toISOString();
+    write(data);
+    delta('reopen', a.id, String(a.evidence));
+    console.log('PASS  issue reopen :: ' + a.id + ' | reopen #' + it.reopens.length +
+      ' | prior=' + it.reopens[it.reopens.length - 1].prior_status +
+      ' | ' + mirrorSQLite(it));
+    return 0;
+  }
+  console.error('usage: issue.js list|add|update|close|reopen|no-new|regen-doc [--id --title --source --detail --reply --status --urgent --enddate --reason --evidence --note]');
   return 1;
 }
 try { process.exit(main()); } catch (e) { console.error('issue.js FAILED: ' + e.message); process.exit(2); }
