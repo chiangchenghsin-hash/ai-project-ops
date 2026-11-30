@@ -15,7 +15,7 @@
 > files may not).
 
 ## Scoreboard
-PASS 65 / FAIL 1
+PASS 66 / FAIL 1
 Score-baseline (frozen 2026-11-28): derived counts entries by last Re-check verdict, else by an un-pending Act verdict; the hand header predates the Re-check format - offset = -14/0 (G9 GAPFIX; frozen, must not move again).
 
 ### 2026-11-30 R4-COMMIT-LOCK - release commit under the R-4 authorization (by: main)
@@ -29,6 +29,25 @@ Acceptance:
 3. Battery green on the committed tree (65/65, 45/45, 10/10, CJK=0, broken=0, leaks=0) + discipline-gate PASS.
 Red lines: the cc-switch DB and any real key material never enter git (the scan must prove it); NO PUSH - the authorization is commit-only.
 Budget: 0 USD.
+
+### 2026-11-30 R4-COMMIT - release commit under the R-4 authorization judged (by: main)
+- commit: eda2736 (the work release; this entry + the close tail ride commit 2)
+- **P/D**: (1) Human order "R-4 released, commit" (2026-11-30) - the first commit since d206f7d; authorization was commit-only, so no push and origin/main untouched. (2) Pre-commit write-boundary scan: key-assign class 0 hits; sk-/AKIA/ghp_/xox/Bearer classes exactly one hit, disclosed as the selftest K9b refusal-test fixture ('sk-0123456789abcdefgh' at scripts/selftest-discipline.js, a documented fake value whose job is to trip the gate); zero hits in any evidence record or report. (3) Staging exclusions held: .claude/ (live machine paths) newly ignored via one .gitignore line; panel.db*/backups, per-turn gate evidence (session.json / issue-delta / gate-report / structure-gate) and .research/ stayed out under pre-existing rules; the E4 probe archives, ccs-recon rows and the whole enhance/ evidence tree rode the commit - the retention policy's git backstop ("no prune without a carrying commit") now EXISTS for the calibration window. (4) Release commit eda2736: 109 files, +11120/-125, carrying the E0-E15 line + GAPFIX + M11/M12 boundaries + PHASE-2 + the CAPS registry and panel state accumulated since d206f7d. (5) Battery re-run green on the committed tree; the ledger tail (this entry) rides commit 2 so the repo closes clean.
+- **C** Check (pasted evidence):
+```
+key-pattern scan (staged diff): sk-/AKIA/ghp_/xox/Bearer -> 1 hit = selftest K9b fixture (scripts/selftest-discipline.js, fake value, refusal-test); key-assign -> 0 hits; evidence records -> 0 hits
+excluded-class check over staged names (.claude|panel.db|.research|gate-report|issue-delta|session.json) -> empty
+git commit -> eda2736 ... 109 files changed, 11120 insertions(+), 125 deletions(-)
+node scripts/selftest-discipline.js -> DISCIPLINE SELFTEST: 65/65 passed RESULT: PASS
+node scripts/plan-sync.js --check -> PLAN-SYNC CHECK: 45/45 passed (SCORE hand=65/1 derived=79/1 offset=-14/0)
+node scripts/prd-to-action.js -> PRD-TO-ACTION GATE: 10/10 passed
+python scripts/localize_check.py -> CJK_COUNT=0
+python scripts/validate_skill.py -> broken=0 (78 links / 94 md) cjk=0 leaks=0
+live Stop gate -> issue no-new (R-4 release) -> DISCIPLINE GATE PASS (10 hard / 6 soft)
+```
+- **A** Act: **PASS (pending re-check)**. Budget 0 USD. Lesson: a release scan that reports "zero hits" without naming its one fixture is lying by rounding - disclose the shaped string that is allowed in, or the next real leak hides behind the same silence. Next: no work items open (M1-M12 all done); dated obligations only (E4 window close + T2 2026-12-12, next sweep 2026-12-03; R7 cycle 2 2026-12-30; E6/A8 mislabel adjudication; promotion gate shut).
+
+Re-check (main): node scripts/selftest-discipline.js -> 65/65 RESULT: PASS; plan-sync --check -> 45/45 (SCORE hand=66/1 derived=80/1 offset=-14/0); prd-to-action 10/10; localize CJK_COUNT=0; validate_skill broken=0 cjk=0 leaks=0; discipline-gate PASS (10 hard / 6 soft) GATE_EXIT=0 — all on the final tree carrying this entry — PASS
 
 ### 2026-11-30 PHASE2-LOCK - cloud-track control surface spec (W29+W30) (by: main)
 Scope (plan v2 P2/PHASE-2 rows + M12 type=design; human order "start PHASE-2" 2026-11-30 lifts the standing deferral; facts cite fact-lock rows, never memory):
