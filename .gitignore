@@ -44,6 +44,9 @@ docs/evidence/issue-delta.json
 docs/evidence/gate-report.json
 docs/evidence/structure-gate.json
 
+# Live machine install of the hooks (absolute machine paths; shipped form is hooks/settings.fragment.json)
+.claude/
+
 # Release build output (rebuild: python scripts/package.py) and machine-local hook install state
 release/
 .workbuddy/

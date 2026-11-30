@@ -1,0 +1,17 @@
+{
+  "schema": "ai-project-ops.compact-events/1.0",
+  "events": [
+    {
+      "at": "2026-11-26T15:03:27.114Z",
+      "trigger": "manual",
+      "session_id": "s-2026-11-26-266c83",
+      "write_ok": true
+    },
+    {
+      "at": "2026-11-28T09:34:13.587Z",
+      "trigger": "manual",
+      "session_id": "s-2026-11-28-d1a1c8",
+      "write_ok": true
+    }
+  ]
+}

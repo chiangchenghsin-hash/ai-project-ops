@@ -25,6 +25,17 @@
       "milestone_ids": [
         "M7"
       ]
+    },
+    {
+      "id": "G3",
+      "title": "Enhancement line: context discipline, reconciliation, quality loop",
+      "milestone_ids": [
+        "M8",
+        "M9",
+        "M10",
+        "M11",
+        "M12"
+      ]
     }
   ],
   "milestones": [
@@ -109,6 +120,66 @@
       "status": "done",
       "completion": "/api/plan returns goals[] (G1 covers M1-M6, G2 covers M7) and an analysis object keyed by all 7 milestone ids and 18 work-unit ids with status/progress/cost/rounds/rework derived from data/milestone-plan.json and docs/TASK-LOG.md; milestone-plan.json main_line lists M1..M7, sub_lines keeps M7: [] with 18 work units unchanged; docs/PRD.md carries a 7-field M7 block with Status in_progress equal to docs/evidence/milestones.json; node scripts/prd-to-action.js exits 0 at 10/10 with gate C comparing the three stores instead of a hardcoded count; node scripts/plan-sync.js --check exits 0 with M7 status equal across prd/ms/plan.",
       "verify": "node scripts/prd-to-action.js"
+    },
+    {
+      "id": "M8",
+      "name": "Enhancement line registration and discipline content",
+      "depends_on": [
+        "M7"
+      ],
+      "start_offset_h": 72,
+      "end_offset_h": 108,
+      "status": "done",
+      "completion": "the enhancement series is registered as M8-M12 and W19-W31 across all three stores with goals G1-G3 covering every milestone; node scripts/prd-to-action.js exits 0 at 10/10 and node scripts/plan-sync.js --check exits 0 with status equality for every new id; templates/subagent-brief.template.md carries the path-pointing brief style with no full-material paste requirement; hooks/INSTALL.md records the A5 two-path drill verdicts and the upgrade-checklist line.",
+      "verify": "node scripts/prd-to-action.js"
+    },
+    {
+      "id": "M9",
+      "name": "Context gate shadow and calibration (R1)",
+      "depends_on": [
+        "M8"
+      ],
+      "start_offset_h": 108,
+      "end_offset_h": 144,
+      "status": "pending",
+      "completion": "scripts/context-gate.js runs shadow-only on the Stop chain writing docs/evidence/enhance/context-probe/*.json (measured usage totals gate-grade, L0/L1/L2 split advisory, statusline context_window cross-check); the shadow period reaches N >= 20 runs with zero exit-2 interceptions; docs/evidence/enhance/context-calibration.md carries the pre-registered threshold and the judged I11 flip (UNCERTAIN in shadow, HARD only via that report).",
+      "verify": "node scripts/selftest-discipline.js"
+    },
+    {
+      "id": "M10",
+      "name": "Provider reconciliation and approval triage (R5/R6)",
+      "depends_on": [
+        "M8"
+      ],
+      "start_offset_h": 144,
+      "end_offset_h": 176,
+      "status": "pending",
+      "completion": "ccs_probe stays read-only with diff output and redaction (key-pattern grep zero hits before archiving); the provider stamp and same-window token reconciliation compare cc-switch rollups against panel SQLite provider_spend rows in one report; the approval_required field is triaged into docs/APPROVAL-MATRIX.md with 20 historical briefs backfilled; handback budget enforcement runs on the SubagentStop hook with a negative control showing an over-budget handback blocks the subagent stop.",
+      "verify": "node scripts/selftest-discipline.js"
+    },
+    {
+      "id": "M11",
+      "name": "Quality loop and memory governance (R7/R8/R4)",
+      "depends_on": [
+        "M10"
+      ],
+      "start_offset_h": 176,
+      "end_offset_h": 216,
+      "status": "done",
+      "completion": "docs/ONBOARDING.md carries the onboarding path plus the coverage matrix (local track hooks plus ledger, cloud track ledger plus constitution, self-hosted runner seeds); scripts/memory-audit.js audits CLAUDE.md, auto memory, agent-memory/ and workflows/ with the MEMORY.md 200-line/25KB index rule as advisory queue output; the R7 30-day re-check job is registered presence-gated with its first monthly report archived.",
+      "verify": "node scripts/selftest-discipline.js"
+    },
+    {
+      "id": "M12",
+      "name": "Cloud-track control (PHASE-2, deferred)",
+      "depends_on": [
+        "M11"
+      ],
+      "start_offset_h": 216,
+      "end_offset_h": 248,
+      "status": "done",
+      "completion": "the cloud-track control surface (Projects coordinator integration, headless defer-queue route, managed-settings hook seeding) is specified in a later phase; until then the three stores label it deferred and docs/ONBOARDING.md coverage matrix states what runs where.",
+      "verify": "node scripts/plan-sync.js"
     }
   ],
   "work_units": [
@@ -363,6 +434,190 @@
       "tier": "S",
       "billed": 0,
       "cost": 0
+    },
+    {
+      "id": "W19",
+      "milestone_id": "M8",
+      "title": "Register enhancement line into the three stores",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 72,
+      "end_offset_h": 80,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W20",
+      "milestone_id": "M8",
+      "title": "Prompt and judgment pack refresh",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 80,
+      "end_offset_h": 96,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W21",
+      "milestone_id": "M8",
+      "title": "A5 two-path drill and fact-lock refresh",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 96,
+      "end_offset_h": 108,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W22",
+      "milestone_id": "M9",
+      "title": "Context-gate shadow mode",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 108,
+      "end_offset_h": 128,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W23",
+      "milestone_id": "M9",
+      "title": "Context-gate calibration and judged flip",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 128,
+      "end_offset_h": 144,
+      "status": "in_progress",
+      "progress": 0,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W24",
+      "milestone_id": "M10",
+      "title": "Provider stamp and provider_spend reconciliation",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 144,
+      "end_offset_h": 160,
+      "status": "pending",
+      "progress": 0,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W25",
+      "milestone_id": "M10",
+      "title": "Approval triage and SubagentStop handback gate",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 160,
+      "end_offset_h": 176,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W27",
+      "milestone_id": "M11",
+      "title": "Memory governance audit and I14",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 188,
+      "end_offset_h": 202,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W28",
+      "milestone_id": "M11",
+      "title": "Quality re-check job (R7)",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 202,
+      "end_offset_h": 216,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W26",
+      "milestone_id": "M11",
+      "title": "Onboarding doc with coverage matrix",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 176,
+      "end_offset_h": 188,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W29",
+      "milestone_id": "M12",
+      "title": "Cloud-track control surface (PHASE-2)",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 216,
+      "end_offset_h": 248,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0
+    },
+    {
+      "id": "W30",
+      "milestone_id": "M12",
+      "title": "Managed-settings hook seeding and defer-queue route notes",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 232,
+      "end_offset_h": 248,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0,
+      "category": "solution"
+    },
+    {
+      "id": "W31",
+      "milestone_id": "M8",
+      "title": "Native task-event WBS write-back (E15)",
+      "owner": "Lin Che",
+      "owner_type": "human",
+      "start_offset_h": 76,
+      "end_offset_h": 88,
+      "status": "done",
+      "progress": 100,
+      "tier": "S",
+      "billed": 0,
+      "cost": 0,
+      "category": "solution"
     }
   ],
   "relations": [
@@ -461,6 +716,90 @@
       "to": "W18",
       "type": "FF",
       "lag": 0
+    },
+    {
+      "from": "W20",
+      "to": "W21",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W21",
+      "to": "W22",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W22",
+      "to": "W23",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W23",
+      "to": "W24",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W24",
+      "to": "W25",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W25",
+      "to": "W27",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W28",
+      "to": "W26",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W27",
+      "to": "W28",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W26",
+      "to": "W29",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W29",
+      "to": "W30",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W19",
+      "to": "W31",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W31",
+      "to": "W20",
+      "type": "FS",
+      "lag": 0
+    },
+    {
+      "from": "W31",
+      "to": "W19",
+      "type": "discovered_by",
+      "lag": 0
+    },
+    {
+      "from": "W30",
+      "to": "W19",
+      "type": "discovered_by",
+      "lag": 0
     }
   ],
   "main_line": [
@@ -470,7 +809,12 @@
     "M4",
     "M5",
     "M6",
-    "M7"
+    "M7",
+    "M8",
+    "M9",
+    "M10",
+    "M11",
+    "M12"
   ],
   "sub_lines": {
     "M1": [
@@ -503,6 +847,29 @@
       "W17",
       "W18"
     ],
-    "M7": []
+    "M7": [],
+    "M8": [
+      "W19",
+      "W31",
+      "W20",
+      "W21"
+    ],
+    "M9": [
+      "W22",
+      "W23"
+    ],
+    "M10": [
+      "W24",
+      "W25"
+    ],
+    "M11": [
+      "W27",
+      "W28",
+      "W26"
+    ],
+    "M12": [
+      "W29",
+      "W30"
+    ]
   }
 }

@@ -1,0 +1,23 @@
+{
+  "schema": "ai-project-ops.session-state/1.0",
+  "session_id": "s-2026-11-28-d1a1c8",
+  "trigger_at": "2026-11-28T09:34:13.587Z",
+  "trigger": "manual",
+  "written_at": "2026-11-28T09:34:13.587Z",
+  "state": {
+    "scoreboard": "PASS 60 / FAIL 1",
+    "pdca_entries": 135,
+    "last_pdca": "### 2026-11-28 E4-LOCK - calibration window opens (W23) (by: main)",
+    "open_issues": [
+      "I-021",
+      "I-044"
+    ],
+    "plan": {
+      "exists": true,
+      "marker": true,
+      "placeholders": 0
+    },
+    "handback_unresolved": 0,
+    "gate_verdict": "PASS"
+  }
+}

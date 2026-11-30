@@ -26,6 +26,7 @@
         <button type="button" data-view="board"><span class="nav-dot"></span><span class="nav-label">Work board</span></button>
         <button type="button" data-view="ledger"><span class="nav-dot"></span><span class="nav-label">Issue ledger</span></button>
         <button type="button" data-view="meter"><span class="nav-dot"></span><span class="nav-label">Meter</span></button>
+        <button type="button" data-view="caps"><span class="nav-dot"></span><span class="nav-label">Capabilities</span></button>
         <button type="button" data-view="settings"><span class="nav-dot"></span><span class="nav-label">Settings</span></button>
       </nav>
 
@@ -376,6 +377,61 @@
           <p class="hint">billed = in + out + cache-read; fresh = in + out. Tier is planning only.</p>
         </div>
       </section>
+
+      <!-- Capabilities (CAPS-01 WP2): optional add-on registry. R11
+           absence-safety: an empty registry renders the hint below, never an
+           error; warning chips never hide a toggle or drop a row. -->
+      <section class="view" id="view-caps">
+        <div class="card">
+          <div class="panel-head"><h2>Capabilities</h2><span class="hint">optional add-on packs | measured on/off | click a row for the contract</span></div>
+          <div class="ledger-tools">
+            <input id="capQuery" class="text-input" type="search" placeholder="Filter capabilities...">
+            <div class="chips" id="capChips">
+              <button type="button" data-filter="all" class="active">all</button>
+              <button type="button" data-filter="packs">packs</button>
+              <button type="button" data-filter="enabled">enabled</button>
+              <button type="button" data-filter="probing">probing</button>
+              <button type="button" data-filter="conflict">conflict</button>
+              <button type="button" data-filter="unaudited">unaudited</button>
+            </div>
+          </div>
+          <div class="cap-split">
+            <div class="cap-list" id="capList"></div>
+            <aside class="cap-detail" id="capDetail" aria-label="Capability contract">
+              <div class="cap-detail-empty">Click a row for the contract.</div>
+              <div class="cap-detail-body hidden">
+                <div class="cap-detail-head">
+                  <h3 class="cap-detail-name"></h3>
+                  <div class="cap-detail-chips"></div>
+                </div>
+                <div class="cap-field"><span class="cap-label">what</span><p class="cap-what"></p></div>
+                <div class="cap-field"><span class="cap-label">why</span><p class="cap-why"></p></div>
+                <div class="cap-field"><span class="cap-label">source path</span>
+                  <div class="cap-src-row">
+                    <code class="cap-src"></code>
+                    <span class="cap-native-mark hidden">[native]</span>
+                    <button type="button" class="btn mini" id="capCopySrc">Copy source path</button>
+                  </div>
+                </div>
+                <div class="cap-field"><span class="cap-label">provenance</span><p class="cap-prov"></p></div>
+                <div class="cap-field"><span class="cap-label">prereq</span><p class="cap-prereq"></p></div>
+                <div class="cap-field"><span class="cap-label">usage contract</span><pre class="cap-usage-block"></pre></div>
+                <div class="cap-field"><span class="cap-label">notes</span>
+                  <textarea class="cap-notes" rows="2" placeholder="Notes..."></textarea>
+                </div>
+                <div class="cap-field"><span class="cap-label">verdict</span>
+                  <div class="cap-verdict"></div>
+                </div>
+                <div class="cap-field"><span class="cap-label">conflicts</span>
+                  <div class="cap-conflicts"></div>
+                </div>
+                <p class="hint cap-xtool">session consumption: see references/capabilities.md</p>
+              </div>
+            </aside>
+          </div>
+          <div class="empty-state hidden" id="capEmpty">No add-on capabilities registered. The registry is optional - the panel behaves the same with it absent.</div>
+        </div>
+      </section>
     </main>
 
     <footer class="statusbar"><span>Data: SQLite (single source of truth) | UI goes through the service API only | handoff JSON is written by jobs then imported</span>
@@ -410,6 +466,7 @@
   <script defer src="./dist/policy.js"></script>
   <script defer src="./dist/ledger.js"></script>
   <script defer src="./dist/milestone.js"></script>
+  <script defer src="./dist/caps.js"></script>
   <script defer src="./dist/app.js"></script>
 </body>
 </html>

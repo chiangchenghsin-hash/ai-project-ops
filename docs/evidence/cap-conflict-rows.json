@@ -1,0 +1,291 @@
+{
+  "schema": "ai-project-ops.cap-conflicts/1.0",
+  "rows": [
+    {
+      "id": "pack.governance-kit",
+      "conflicts": [
+        {
+          "with": "OPS:docs-layout",
+          "kind": "directory",
+          "resolution": "merge",
+          "winner": "ops",
+          "note": "deploy.py may add non-colliding docs/ subdirs when enabled; OPS docs files stay OPS-owned, collisions go to matrix R2/R3"
+        },
+        {
+          "with": "OPS:cjk",
+          "kind": "language",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "kit ships Chinese content; pack text in the package tree must be ASCII or localize_check fails"
+        },
+        {
+          "with": "OPS:hooks",
+          "kind": "process",
+          "resolution": "merge",
+          "winner": "ops",
+          "note": "capabilities-active.md contracts append as a separate injection block; session-start reminder shape and exit-0 stay OPS-owned"
+        },
+        {
+          "with": "OPS:hooks",
+          "kind": "process",
+          "resolution": "precedence-cap",
+          "winner": "ops",
+          "note": "enabled enforce modules may add FAIL lines to the Stop hook; never-run warns only; I1-I10 unchanged and absence-safe"
+        },
+        {
+          "with": "OPS:hooks",
+          "kind": "other",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "kit governance score feeds KPI/ledger telemetry only; Stop-hook verdicts stay OPS three-state with ERROR->FAIL, WARNING->warning-chip mapping"
+        },
+        {
+          "with": "OPS:panel-trust",
+          "kind": "other",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "check and KPI imports travel the existing import route under Origin check, body caps and nosniff; no new write path"
+        },
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "kit task/milestone/doc lifecycles are scaffolding vocabulary; PDCA PASS/FAIL/UNCERTAIN rules all verdict surfaces"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r11-gate-extension"
+    },
+    {
+      "id": "gov.ddd",
+      "conflicts": [
+        {
+          "with": "OPS:docs-layout",
+          "kind": "directory",
+          "resolution": "merge",
+          "winner": "ops",
+          "note": "adds docs/adr and docs/architecture only when the toggle is on; never touches TASK-LOG, PLAN, PRD or evidence/"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r2-directory-layout"
+    },
+    {
+      "id": "gov.docs",
+      "conflicts": [
+        {
+          "with": "OPS:docs-layout",
+          "kind": "directory",
+          "resolution": "merge",
+          "winner": "ops",
+          "note": "docs/INDEX.md and docs/standards scaffolds are additive; OPS flat docs layout and template registry stay authoritative"
+        },
+        {
+          "with": "OPS:cjk",
+          "kind": "language",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "DOCUMENT_GUIDE templates are Chinese; scaffolds must stay out of the shipped set or be rendered as ASCII English"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r2-directory-layout"
+    },
+    {
+      "id": "gov.project",
+      "conflicts": [
+        {
+          "with": "OPS:I9",
+          "kind": "directory",
+          "resolution": "incompatible",
+          "winner": "ops",
+          "note": "docs/milestones must not become a fourth milestone source; PRD.md + evidence/milestones.json + data/milestone-plan.json stay single truth"
+        },
+        {
+          "with": "OPS:I1",
+          "kind": "directory",
+          "resolution": "incompatible",
+          "winner": "ops",
+          "note": "docs/reports/issues is not the live issue ledger; ledger stays evidence/issues.json plus SQLite via issue.js"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r3-directory-ownership"
+    },
+    {
+      "id": "gov.tdd",
+      "conflicts": [
+        {
+          "with": "OPS:I6",
+          "kind": "verification",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "pasted Check evidence defines verified; pytest/coveragerc checks add stricter gates only when enabled and never substitute"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r5-verification"
+    },
+    {
+      "id": "gov.structure",
+      "conflicts": [
+        {
+          "with": "OPS:docs-layout",
+          "kind": "directory",
+          "resolution": "merge",
+          "winner": "ops",
+          "note": "PROJECT_STRUCTURE_GUIDE tree is advisory scaffolding; enabling it never rewrites the OPS repo layout or FAILs a compliant repo by itself"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r2-directory-layout"
+    },
+    {
+      "id": "gov.context",
+      "conflicts": [
+        {
+          "with": "OPS:hooks",
+          "kind": "memory",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "session state stays docs/evidence/session.json via session-start.js; context_manager hardcodes .trae/context and its TEMPLATE_DIR misses templates/ - defect recorded, not fixed"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r4-memory"
+    },
+    {
+      "id": "gov.agent-protocol",
+      "conflicts": [
+        {
+          "with": "pack.five-step",
+          "kind": "naming",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "kit delivery flow and five-step planning check share the words five steps; qualify both names on every OPS surface"
+        },
+        {
+          "with": "OPS:cjk",
+          "kind": "language",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "AGENT_COLLABORATION_PROTOCOL is Chinese; rendered pack text must stay ASCII English"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r1-naming-process"
+    },
+    {
+      "id": "gov.change-impact",
+      "conflicts": [
+        {
+          "with": "OPS:I4",
+          "kind": "other",
+          "resolution": "coexist",
+          "winner": "",
+          "note": "change-impact reports blast radius for one edit; I4/I5 recompute the project DAG each turn; neither output replaces the other"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r14-change-impact-scope"
+    },
+    {
+      "id": "pack.five-step",
+      "conflicts": [
+        {
+          "with": "pack.governance-kit",
+          "kind": "naming",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "two different five steps can appear in one session; naming rule in matrix R1 forbids a bare five steps"
+        },
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "pending|doing|done tracks plan progress; PDCA PASS/FAIL/UNCERTAIN stays the only turn verdict"
+        },
+        {
+          "with": "OPS:cjk",
+          "kind": "language",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "canonical source is Chinese; shipped template rows stay fixed ASCII English labels"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r1-naming-process"
+    },
+    {
+      "id": "five-step.check-sense",
+      "conflicts": [
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "sense row status pending|doing|done is checklist progress, not a PDCA verdict"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r7-state-machine-checklist-pdca"
+    },
+    {
+      "id": "five-step.check-structure",
+      "conflicts": [
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "structure row status pending|doing|done is checklist progress, not a PDCA verdict"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r7-state-machine-checklist-pdca"
+    },
+    {
+      "id": "five-step.check-verify",
+      "conflicts": [
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "verify row status pending|doing|done is checklist progress, not a PDCA verdict"
+        },
+        {
+          "with": "OPS:I6",
+          "kind": "verification",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "row done records that cross-validation happened; I6 evidence tokens are still required in the PDCA Check"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r5-verification"
+    },
+    {
+      "id": "five-step.check-act",
+      "conflicts": [
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "act row status pending|doing|done is checklist progress, not a PDCA verdict"
+        },
+        {
+          "with": "OPS:I2",
+          "kind": "process",
+          "resolution": "precedence-ops",
+          "winner": "ops",
+          "note": "act row done never substitutes for the one-PDCA-entry-per-turn rule"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r7-state-machine-checklist-pdca"
+    },
+    {
+      "id": "five-step.check-calibrate",
+      "conflicts": [
+        {
+          "with": "OPS:TASK-LOG",
+          "kind": "state-machine",
+          "resolution": "coexist",
+          "winner": "ops",
+          "note": "calibrate row records plan acceptance; the PDCA scoreboard PASS/FAIL line stays main-session owned"
+        }
+      ],
+      "audit_ref": "docs/CAPABILITY-CONFLICT-MATRIX.md#r7-state-machine-checklist-pdca"
+    }
+  ]
+}

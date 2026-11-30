@@ -48,6 +48,25 @@ namespace CP {
   }
   /** One row of the I-019 desk_events history stream (GET /api/events). */
   export interface DeskEvent { id: string; ts: string; unit: string; kind: string; detail: string; }
+  /** One conflict fragment on a capability row (WP0 matrix row, frozen). */
+  export interface CapConflict {
+    with: string; kind: string; resolution: string; winner: string; note: string;
+  }
+  /** One row of the I-041 R39 capabilities add-on registry. Human/job fields
+   *  mirror the frozen WP1 server contract; state / conflict_flags / unaudited
+   *  / evidence are derived server-side and always present on /api/state. */
+  export interface Capability {
+    id: string; parent_id: string; name: string; name_native: string;
+    kind: string; what: string; why: string; source_path: string;
+    provenance: string; prereq: string; usage: string;
+    strength: string; enabled: number; disp: string; notes: string;
+    status: string; probe_count: number; last_run: string; ok: number;
+    summary: string; verdict: string; meter_delta: string;
+    evidence_refs: string; tasklog_ref: string;
+    conflicts: CapConflict[]; audit_ref: string; sort: number;
+    state: string; conflict_flags: CapConflict[]; unaudited: number;
+    evidence: string[];
+  }
   export interface Deps {
     entry?: string[]; nodes: { name: string; indeg: number; outdeg: number }[];
     edges: string[][];
@@ -60,6 +79,10 @@ namespace CP {
     task_deps: TaskDep[];
     meta: Record<string, string>;
     totals: { billed: number; fresh: number; cost: number; n: number };
+    /** I-041 R39: capabilities add-on registry. Array on the normal path;
+     *  {degraded, rows} on the DEMO degraded read path (buildMemory
+     *  precedent). Absent/empty is legal - the UI renders an empty hint. */
+    capabilities: Capability[] | { degraded: boolean; rows: Capability[] };
     demo: boolean; DEMO: boolean; degraded: boolean; degraded_reason: string;
     /** Where the service keeps its data. Verifiers must use this, never a path
      *  they build from their own location. */

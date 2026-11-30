@@ -5,7 +5,7 @@ display_name_en: 'AI Project Ops'
 description: 'Operating discipline for AI-led engineering projects (especially clean-room rewrites and reverse-engineering-driven development) where a human directs and an AI executes. Use when starting or running such a project, or when the user asks about PDCA task logging, subagent task briefs, token/cost metering, a human-AI command panel (command snapshot / issue ledger / linked gantt), presence-gated scheduled jobs, or measured on/off decisions for token-spending automation. Triggers include "PDCA", "task ledger", "subagent brief", "token metering", "token spend", "command snapshot", "issue ledger", "presence gate", "scheduled tasks", "is it worth enabling", "rework", "re-planning", "linked gantt board", "day-one bootstrap", "script proposal", "when to script", "ASD-STE100", "simplified technical English", "aircraft maintenance manual style", "short sentences", "80% STE", "discipline gate", "Stop hook", "session start hook", "issue ledger update", "scaffold plan", "task dependency DAG", "PRD to action", "milestone main line", "work breakdown structure", "macOS 27 Golden Gate", "Liquid Glass", "transparency slider", "benchmark adoption", "template registry", "master instance publish", "competitive research landing". Not for: pure report or document generation, multi-tenant authentication or authorization systems, 3D or spatial views, cloud file sync, or answering conceptual questions about what skills are or how the skill system works.'
 description_zh: 'Operating discipline for AI-led engineering projects: PDCA task logs, subagent briefs, token metering, a human-AI command panel, and presence-gated scheduled automation. Not for: pure report generation, multi-tenant auth systems, 3D views, cloud sync, or conceptual questions about skills.'
 description_en: 'Apply traceability, cost-control, and safe-automation rules to AI-led engineering projects: a single PDCA ledger, self-contained subagent briefs, measured token metering, a built command panel, and measured on/off switches. Not for: pure report generation, multi-tenant auth systems, 3D views, cloud sync, or answering conceptual questions about skills.'
-version: '1.10.1'
+version: '1.11.0'
 author: 'Chiang Chenghsin'
 agent_created: true
 allowed-tools:
@@ -60,12 +60,17 @@ files: [templates/TASK-LOG.template.md](templates/TASK-LOG.template.md) and
 
 ## 2. Subagent briefs (delegate multifront work)
 
-When 2+ independent packages are in flight, delegate with self-contained briefs:
-paths + constraints + mutually-exclusive file ownership + acceptance = evidence +
-report-length limit + the PDCA line ("when done, append a PDCA entry per the
-TASK-LOG template; the Check section must paste verification evidence").
+When 2+ independent packages are in flight, delegate with path-pointing briefs
+(the delegate reads its worktree - never paste materials): named context paths
++ grep-as-needed + constraints + mutually-exclusive file ownership +
+acceptance = evidence + report-length limit + the PDCA line ("when done, append
+a PDCA entry per the TASK-LOG template; the Check section must paste
+verification evidence").
 Template: [references/subagent-brief.md](references/subagent-brief.md). Blank
 brief: [templates/subagent-brief.template.md](templates/subagent-brief.template.md).
+Delegation judgment (when to delegate, recall on two failures, results are
+claims): [templates/delegation-judgment-card.md](templates/delegation-judgment-card.md).
+Three-rule constitution: [templates/coordination-constitution.template.md](templates/coordination-constitution.template.md).
 Verify subagent output before trusting it (spot-check files, re-run its key
 command); a handback report is a claim, not proof.
 
@@ -339,11 +344,14 @@ Install at PROJECT level only; see `hooks/INSTALL.md`.
   is a FAIL (I1). The complaint that opened this round became entry I-001 in
   `docs/DISCIPLINE-ISSUES.md`.
 - End of turn: `scripts/discipline-gate.js` (Stop) recomputes the invariants
-  I1-I10 (`docs/DISCIPLINE-INVARIANTS.md`). Missing I1-I6, I9 or I10 -> exit 2;
+  (`docs/DISCIPLINE-INVARIANTS.md`). Missing I1-I6, I9-I10, I12 or I13 -> exit 2;
   the turn is blocked with a concrete fix hint. I7/I8 are UNCERTAIN and never
   block.
+- Around compaction: `scripts/compact-state.js` (PreCompact) writes the session
+  state to disk before the summary and blocks compaction on a write failure;
+  `SessionStart` matcher `compact` re-injects the state pointer afterwards.
 - Templates: `scripts/scaffold.js`. Section 7 defaults ON.
-- Negative control: `node scripts/selftest-discipline.js` must print 18/18.
+- Negative control: `node scripts/selftest-discipline.js` must print 65/65.
   A gate that never fires is decoration.
 - Release: `python scripts/package.py --out <zip>` — reproducible exclusions,
   UTF-8 names, checksum outside the archive.

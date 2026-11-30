@@ -1,0 +1,59 @@
+{
+  "schema": "ai-project-ops.ccs-recon/1.0",
+  "at": "2026-11-28T09:13:50.984Z",
+  "db": "<HOME>/.cc-switch/cc-switch.db",
+  "window": {
+    "from": "2026-10-29",
+    "to": "2026-11-28"
+  },
+  "tolerance": "tokens delta > 1% or cost delta > $0.01 -> ALARM (pre-registered)",
+  "rows": [
+    {
+      "provider_id": "_session",
+      "provider_name": null,
+      "is_current": 0,
+      "rollup": {
+        "requests": 809,
+        "tokens": 239831494,
+        "cost_usd": 3.9001486262
+      },
+      "per_request": {
+        "requests": 15863,
+        "tokens": 3701676936,
+        "cost_usd": 74.0537466046
+      },
+      "delta": {
+        "tokens_pct": 93.52,
+        "cost_usd_abs": 70.1535979784
+      },
+      "verdict": "ALARM"
+    },
+    {
+      "provider_id": "_workbuddy_session",
+      "provider_name": null,
+      "is_current": 0,
+      "rollup": {
+        "requests": 12,
+        "tokens": 1017262,
+        "cost_usd": 1.3439704
+      },
+      "per_request": {
+        "requests": 5116,
+        "tokens": 995993258,
+        "cost_usd": 15.6159400408
+      },
+      "delta": {
+        "tokens_pct": 99.9,
+        "cost_usd_abs": 14.2719696408
+      },
+      "verdict": "ALARM"
+    }
+  ],
+  "overall": "ALARM",
+  "cross_check": {
+    "distinct_sessions_in_window": 261,
+    "session_log_sync_rows": 2425
+  },
+  "mtime_unchanged": true,
+  "verdict": "RECON"
+}

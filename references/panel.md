@@ -51,6 +51,11 @@ day-one acceptance; views 2 and 4-7 grow in as the project needs them.
    to the hour grid, PUT on drop, label + cost visible while dragging). Build
    this linked drag before any decorative feature; it is the panel's signature
    interaction.
+8. **Capabilities management** - two-level on-demand add-on registry
+   (pack -> sub-capability), measured on/off lifecycle, usage contracts,
+   conflict warnings; selection state feeds session start via the derived
+   active file. See [capabilities.md](capabilities.md) for the consumption
+   contract.
 
 ## Command snapshot (the reply channel)
 
@@ -61,13 +66,32 @@ Generated on demand and copied to clipboard:
 Next command: <human's textarea>
 Todos 3/8 | overdue: ...      (per checkbox group, capped unchecked lists)
 Issues open 12/21 · overdue 1 · urgent 2
-Replies filled: ISS-1=first 30 chars ...
+Replies filled: ISS-1=first 30 chars [done]; ISS-2=... [open] (+N more)
 Total spend (measured): billed <N> tokens / $<x> (meter, read-only)
 Latest round: <id> <name> [window]
 ```
 (Numbers above are shape placeholders, not sample data.)
 
 The human pastes it to Claude — that IS the direction channel.
+
+### Reply delivery (two channels)
+
+Replies typed in the issue ledger reach the AI conversation two ways:
+
+1. **Snapshot line** (`Replies filled` in the command snapshot): carries ALL
+   filled replies regardless of issue status, each tagged `[open]` or
+   `[done]`, capped at 5 entries plus a count note — an answered+done issue's
+   reply stays visible as `ISS-x=... [done]`.
+2. **Session-start hook line** (`REPLIES:` from `scripts/session-start.js`):
+   up to 3 filled replies as `ID=first30 [status]` plus open/answered counts;
+   source order is panel.db (read-only `node:sqlite`) first, then
+   `docs/evidence/issues.json` fallback; no filled replies -> no line.
+
+**Open item (named, not fixed):** `docs/evidence/issues.json` is written
+one-way by `scripts/issue.js` — panel replies live in SQLite only, so
+file-reading consumers never see a reply typed in the panel until `issue.js`
+regenerates the file. Both channels above read panel.db first because of
+this asymmetry.
 
 ## Data contracts (jobs → panel)
 
@@ -78,6 +102,19 @@ The human pastes it to Claude — that IS the direction channel.
 - `module-notes.json`: `{name:{domain,disp,what,why}}` (zero-omission over the
   full module corpus; assert set equality when generating)
 - `module-deps.json`: `{entry:[], nodes:[{name,indeg,outdeg}], edges:[[a,b]]}`
+- `capabilities.json` (add-on registry, schema `ai-project-ops.capabilities/1.0`):
+  `{schema, generated, asof, capabilities:[row]}` — three roles, one file:
+  first-boot seed when the SQLite table is empty (`generated: false`), job
+  write surface via `PUT /api/capabilities/:id` + `POST /api/import/capabilities`,
+  derived export regenerated from SQLite after every write (`generated: true`,
+  tmp+rename, ASCII). Human fields PUT-only, job fields import-merge, shared
+  `status` on check-items — full ownership table in
+  [capabilities.md](capabilities.md).
+- `capabilities-active.md`: the derived consumption view (standing precedence
+  block + enabled usage contracts + conflict chips + five-step progress);
+  regenerated with `capabilities.json` on every write; absent/empty registry
+  renders "No add-on capabilities enabled." — the session-start CAPABILITIES
+  echo and the one-line tool instruction read this file.
 Jobs write these; the service imports them into SQLite (`POST /api/import/*`)
 so the panel stays a pure consumer. SQLite is the only store for panel state;
 the JSON files are the job↔service handoff format, never a second store.

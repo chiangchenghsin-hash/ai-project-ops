@@ -122,8 +122,13 @@ NOT IMPLEMENTED rows in the table above roll up into these four items.
 
 1. Presence-gated scheduled jobs (spec section 5).
 2. Measured on/off probes with a meter probe (spec section 6).
+   *Partially addressed for skill add-ons (registry lifecycle + verdict
+   recording in the Capabilities view); the live meter probe automation
+   remains NOT IMPLEMENTED.*
 3. Module inventory and archive-map views (spec items 5/6), including the
    in-app markdown reader for the archive map.
+   *RE module inventory remains NOT IMPLEMENTED and is a separate future
+   item - the Capabilities registry is not it.*
 4. Virtualized long tables.
 
 **NOT A GAP:** the `ONE muted accent + grays only` -> status-colors
@@ -132,6 +137,24 @@ decision, not a missing feature: status identity is functional, not decorative,
 so the data-driven multi-hue status colors are kept while the rest of the
 palette stays muted. Do not log it as a gap and do not count it against the
 panel. This is the only table row that is neither DONE nor a gap.
+
+## Capabilities view (R39 / I-041)
+
+The panel ships view 8, the Capabilities management view: a two-level
+on-demand add-on registry (pack -> sub-capability) for the two optional
+skill packs, with a measured on/off lifecycle (registered / probing /
+enabled / keep-disabled / dropped, derived never stored), per-row usage
+contracts, and conflict warnings as advisory chips that never block a
+toggle. Selection state feeds session start through the derived exports
+`data/capabilities.json` + `data/capabilities-active.md`, regenerated from
+SQLite after every write; the discipline-gate Stop hook reads the same
+export and evaluates only enabled enforce-strength module rows (recorded
+failure -> FAIL, never-run -> warning, absent/empty/all-disabled registry ->
+zero new output). The consumption contract is
+[capabilities.md](capabilities.md); the conflict audit is
+`docs/CAPABILITY-CONFLICT-MATRIX.md`. ADD-ON RULE: nothing here is
+built-in - with the registry absent or all rows disabled the panel, gate
+and hooks behave exactly as the PRE-C2 baseline.
 
 ## Adapting to a real project
 

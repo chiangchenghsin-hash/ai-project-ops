@@ -54,12 +54,17 @@ they never collide with the 15 demo tasks.
 ## 5. Data contract
 
 - docs/PRD.md - this document, the source of truth for the plan.
-- docs/evidence/milestones.json - machine-readable mirror: 7 milestones, the
+- docs/evidence/milestones.json - machine-readable mirror: 12 milestones, the
   main line, sub-lines and dependency edges.
 - assets/linked-gantt-board/data/milestone-plan.json - the file the panel
-  reads (schema ai-project-ops.milestone-plan/1.0): charter, goals (G1, G2),
-  7 milestones, at least 14 W-prefixed work units, at least 10 acyclic
-  relations, main_line and sub_lines.
+  reads (schema ai-project-ops.milestone-plan/1.0): charter, goals (G1, G2,
+  G3), 12 milestones, at least 25 W-prefixed work units, at least 25 acyclic
+  progress relations plus attribution edges, main_line and sub_lines. Work
+  units may carry category (discovery/solution/verification/blocking);
+  attribution relations (discovered_by/spawned_from, child -> parent) may be
+  appended after completion and are excluded from the acyclic pass ("the graph
+  grows"). The emergence rate (units with an attribution edge / all units)
+  feeds the R7 re-check as a measurement, never a gate.
 - Goal layer and analysis (I-020): milestone-plan.json carries goals[] of
   {id, title, milestone_ids}, and GET /api/plan adds `goals` plus `analysis`,
   an object keyed by every milestone id and every work-unit id with the
@@ -77,9 +82,10 @@ they never collide with the 15 demo tasks.
 
 ## 6. Milestones
 
-The dependency chain M1 to M7 is the MAIN LINE. Goal layer: G1 "Release 1.8.x
+The dependency chain M1 to M12 is the MAIN LINE. Goal layer: G1 "Release 1.8.x
 with discipline gates" groups M1..M6, G2 "Goal-anchored WBS visualization"
-groups M7; every milestone belongs to exactly one goal. Each milestone carries
+groups M7, G3 "Enhancement line: context discipline, reconciliation, quality
+loop" groups M8..M12; every milestone belongs to exactly one goal. Each milestone carries
 the eight fields from the installed prd-to-action skill's .memory/project.md
 template. Completion lines are falsifiable: each names files, counts or a
 concrete command with an exit code.
@@ -145,6 +151,51 @@ concrete command with an exit code.
 - Files: assets/linked-gantt-board/db.js, assets/linked-gantt-board/data/milestone-plan.json, docs/evidence/milestones.json, scripts/prd-to-action.js
 - Completion: /api/plan returns goals[] (G1 covers M1-M6, G2 covers M7) and an analysis object keyed by all 7 milestone ids and 18 work-unit ids with status/progress/cost/rounds/rework derived from data/milestone-plan.json and docs/TASK-LOG.md; milestone-plan.json main_line lists M1..M7, sub_lines keeps M7: [] with 18 work units unchanged; docs/PRD.md carries a 7-field M7 block with Status in_progress equal to docs/evidence/milestones.json; node scripts/prd-to-action.js exits 0 at 10/10 with gate C comparing the three stores instead of a hardcoded count; node scripts/plan-sync.js --check exits 0 with M7 status equal across prd/ms/plan.
 - Verify: node scripts/prd-to-action.js
+- Status: done
+
+### M8: Enhancement line registration and discipline content
+- Depends on: M7
+- Type: code
+- Has external deps: no
+- Files: docs/PRD.md, docs/evidence/milestones.json, assets/linked-gantt-board/data/milestone-plan.json, templates/subagent-brief.template.md, references/subagent-brief.md, hooks/INSTALL.md
+- Completion: the enhancement series is registered as M8-M12 and W19-W29 across all three stores with goals G1-G3 covering every milestone; node scripts/prd-to-action.js exits 0 at 10/10 and node scripts/plan-sync.js --check exits 0 with status equality for every new id; templates/subagent-brief.template.md carries the path-pointing brief style with no full-material paste requirement; hooks/INSTALL.md records the A5 two-path drill verdicts and the upgrade-checklist line.
+- Verify: node scripts/prd-to-action.js
+- Status: done
+
+### M9: Context gate shadow and calibration (R1)
+- Depends on: M8
+- Type: code
+- Has external deps: no
+- Files: scripts/context-gate.js, docs/evidence/enhance/context-probe/, docs/evidence/enhance/context-calibration.md
+- Completion: scripts/context-gate.js runs shadow-only on the Stop chain writing docs/evidence/enhance/context-probe/*.json (measured usage totals gate-grade, L0/L1/L2 split advisory, statusline context_window cross-check); the shadow period reaches N >= 20 runs with zero exit-2 interceptions; docs/evidence/enhance/context-calibration.md carries the pre-registered threshold and the judged I11 flip (UNCERTAIN in shadow, HARD only via that report).
+- Verify: node scripts/selftest-discipline.js
+- Status: pending
+
+### M10: Provider reconciliation and approval triage (R5/R6)
+- Depends on: M8
+- Type: code
+- Has external deps: no
+- Files: tools/ccs_probe.py, docs/evidence/enhance/ccs-recon.json, docs/APPROVAL-MATRIX.md, templates/subagent-brief.template.md
+- Completion: ccs_probe stays read-only with diff output and redaction (key-pattern grep zero hits before archiving); the provider stamp and same-window token reconciliation compare cc-switch rollups against panel SQLite provider_spend rows in one report; the approval_required field is triaged into docs/APPROVAL-MATRIX.md with 20 historical briefs backfilled; handback budget enforcement runs on the SubagentStop hook with a negative control showing an over-budget handback blocks the subagent stop.
+- Verify: node scripts/selftest-discipline.js
+- Status: pending
+
+### M11: Quality loop and memory governance (R7/R8/R4)
+- Depends on: M10
+- Type: code
+- Has external deps: no
+- Files: docs/ONBOARDING.md, scripts/memory-audit.js, docs/evidence/enhance/memory-audit.md
+- Completion: docs/ONBOARDING.md carries the onboarding path plus the coverage matrix (local track hooks plus ledger, cloud track ledger plus constitution, self-hosted runner seeds); scripts/memory-audit.js audits CLAUDE.md, auto memory, agent-memory/ and workflows/ with the MEMORY.md 200-line/25KB index rule as advisory queue output; the R7 30-day re-check job is registered presence-gated with its first monthly report archived.
+- Verify: node scripts/selftest-discipline.js
+- Status: done
+
+### M12: Cloud-track control (PHASE-2, deferred)
+- Depends on: M11
+- Type: design
+- Has external deps: yes (claude.ai Projects, managed settings)
+- Files: docs/ONBOARDING.md
+- Completion: the cloud-track control surface (Projects coordinator integration, headless defer-queue route, managed-settings hook seeding) is specified in a later phase; until then the three stores label it deferred and docs/ONBOARDING.md coverage matrix states what runs where.
+- Verify: node scripts/plan-sync.js
 - Status: done
 
 ## 7. Verification gates

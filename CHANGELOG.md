@@ -2,7 +2,45 @@
 
 All notable changes to this skill package. Versions follow semver.
 
-## Unreleased
+## 1.12.0 - 2026-11-18 (capabilities add-on registry + reply delivery)
+
+- **Capabilities add-on registry (CAPS-01, I-041 R39)**: two OPTIONAL skill
+  packs (software-governance-kit, five-step method) register in a new
+  panel view 8 - two-level pack -> sub-capability registry with a derived
+  five-state lifecycle (registered / probing / enabled / keep-disabled /
+  dropped), measured on/off, per-row usage contracts and advisory conflict
+  chips that never block a toggle. Registry store is SQLite with a
+  field-ownership split (human fields PUT-only, job fields import-merge,
+  shared status on check-items) plus the derived ASCII exports
+  `data/capabilities.json` + `data/capabilities-active.md` regenerated after
+  every write (import-before-export, tmp+rename, generated:true). Conflicts
+  are first-class: the WP0 audit (`docs/CAPABILITY-CONFLICT-MATRIX.md`,
+  15 seed ids / 28 conflict entries) pins the precedence floor - OPS I1-I10
+  may be tightened, never weakened, and the conflict winner stands on
+  direct contradiction. Consumption contract: `references/capabilities.md`
+  (one instruction-file line, data contract, state machine, ASCII policy,
+  non-goals).
+- **Discipline-gate enforce extension (R10/R11, absence-safe)**: the Stop
+  hook reads the capabilities export and evaluates only enabled
+  enforce-strength module rows - a recorded check failure (ok=0) raises one
+  FAIL line through the exit-2 hard channel, never-run raises one warning
+  line only, and an absent/empty/all-disabled registry produces byte-
+  identical output to the previous gate. Kit scores stay telemetry, never
+  a verdict. Session start gains a matching `CAPABILITIES:` echo (one line
+  when the active file exists with enabled rows) - both additions are
+  covered by the discipline selftest, re-pinned 18/18 -> 27/27.
+- **Issue-reply linkage + reply delivery (BUGFIX-01, landing in
+  parallel)**: a reply now links issue status at both write paths (non-empty
+  reply -> done, emptied -> open, explicit status always wins), and the
+  command snapshot's `Replies filled` line carries ALL filled replies
+  tagged `[open]`/`[done]` (cap 5) so an answered+done issue's reply no
+  longer vanishes; the session-start hook adds the `REPLIES:` push line
+  (up to 3 filled replies from panel.db, issues.json fallback) so answers
+  reach the AI conversation without a paste. The one-way issues.json
+  asymmetry (panel replies live in SQLite only) is named as an open item in
+  `references/panel.md`.
+
+## 1.11.0 - 2026-11-17 (measurement discipline + CI hardening)
 
 - **MATFIX-01 Phase 1 (industrialization quick wins)**: the I3 plan gate now
   refuses placeholder plans (docs/PLAN.md filled with real state; selftest
@@ -20,6 +58,22 @@ All notable changes to this skill package. Versions follow semver.
   over the pure core); and the trust boundary closed (loopback-only bind,
   Origin + Host guards, 1 MiB body cap -> 413, nosniff). CSP and a
   title-cap asymmetry are named follow-ups.
+- **P4 measurement campaign + A-7..A-10 (fused evidence-chain round)**: the
+  measurement campaign gate (smoke one tool-calling run before any matrix,
+  bricks archived separately, cost anatomy before scaling) becomes standing
+  discipline after the 60-RMB brick lesson, together with the
+  capability-ceiling rule (query over inference; hand the human a
+  ready-to-paste prompt for a stronger outside AI on a true dead-end) and the
+  D4 dispatch-economy rule (one-shot short dispatch measured 43.7% cheaper
+  than long accumulating sessions at equal quality, 12/12 both regimes);
+  run-bench v1.1.0 (P4_SMOKE single-cell gate, two-tier effort default,
+  negation-aware T2 scoring, offline rescore) plus a dual-regime cost
+  instrument; round-3 harder-class baseline (3 cross-file tasks, hidden
+  fail-to-pass tests, gold-checked, 24 solo runs) keeps the P5/P6/P8 locks
+  (pre-registered T-A did not fire: task rates 100% / 75% / 50%); CI
+  hardening per the A-2 recipe (action SHA pins, TZ/LC + node >=22.16.0
+  floor, coverage-floor gate at 80% lines, trust-probe evidence step)
+  verified green end to end on first push (run #4).
 
 ## 1.10.1 - 2026-11-16 (cold-reader fix round)
 

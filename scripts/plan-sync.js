@@ -276,7 +276,10 @@ function checkSqliteCoherence(plan) {
     }
   }
   const deps = store.listTaskDeps();
-  const rels = plan.relations || [];
+  /* E15: attribution edges (discovered_by/spawned_from) are growth records,
+     not dependency rows - excluded here and from task_deps seeding. */
+  const rels = (plan.relations || []).filter((r) =>
+    ['discovered_by', 'spawned_from'].indexOf(r.type) === -1);
   let matched = 0;
   const bad = [];
   for (const r of rels) {
@@ -295,6 +298,63 @@ function checkSqliteCoherence(plan) {
   return { results, skip: null };
 }
 
+function checkScoreboard(results) {
+  /* SCORE coherence (G9, GAPFIX 2026-11-28): the hand scoreboard header must
+     equal the ledger-derived count plus a frozen offset. The offset exists
+     because the hand count predates the Re-check verdict format; it is frozen
+     in the ledger's "Score-baseline" line and must not move again. Derivation
+     (matches references/task-log-pdca.md scoring): an entry scores by its LAST
+     Re-check verdict when one exists, else by its Act verdict when the Act
+     segment is not marked "(pending re-check)". */
+  let ok = false, line;
+  try {
+    const text = fs.readFileSync(path.join(ROOT, 'docs/TASK-LOG.md'), 'utf8');
+    const hm = /## Scoreboard\s*\r?\n\s*PASS (\d+) \/ FAIL (\d+)/.exec(text);
+    const om = /Score-baseline \(frozen [0-9-]+\): [^\n]*offset = (-?\d+)\/(-?\d+)/.exec(text);
+    if (!om) {
+      /* three-state (same contract as the SQLite SKIP): no frozen baseline
+         means nothing to compare yet - fresh scaffolds and sandboxes are an
+         expected SKIP, never a failure. The baseline freezes once, at the
+         first rebaselined round, and is strict from then on. */
+      results.push({ ok: true, line: 'SKIP  SCORE coherence :: no frozen ' +
+        'Score-baseline line yet (three-state, non-blocking; G9)' });
+      return;
+    }
+    let dp = 0, df = 0;
+    const parts = text.split(/\n### /);
+    for (let i = 1; i < parts.length; i++) {
+      const p = parts[i];
+      let v = null;
+      const rcs = p.match(/^Re-check[^\n]*?[-—] (PASS|FAIL)\s*$/gm);
+      if (rcs && rcs.length) v = / (PASS|FAIL)\s*$/.exec(rcs[rcs.length - 1])[1];
+      else {
+        const am = /\*\*A\*\* Act:[^\n]*?\*\*(PASS|FAIL)/.exec(p);
+        const seg = (p.split('**A** Act:')[1] || '').slice(0, 80);
+        if (am && seg.indexOf('(pending re-check)') === -1) v = am[1];
+      }
+      if (v === 'PASS') dp += 1;
+      else if (v === 'FAIL') df += 1;
+    }
+    ok = !!hm && Number(hm[1]) === dp + Number(om[1]) &&
+      Number(hm[2]) === df + Number(om[2]);
+    line = (ok ? 'PASS  ' : 'FAIL  ') + 'SCORE coherence :: hand=' +
+      (hm ? hm[1] + '/' + hm[2] : 'ABSENT') + ' derived=' + dp + '/' + df +
+      ' offset=' + om[1] + '/' + om[2] +
+      ' :: ' + (ok ? 'header == derived + frozen offset'
+        : 'header must equal derived + frozen offset (G9: hand-bump drift)');
+  } catch (e) {
+    if (e.code === 'ENOENT') {
+      results.push({ ok: true, line: 'SKIP  SCORE coherence :: no ' +
+        'docs/TASK-LOG.md (three-state, non-blocking; G9)' });
+      return;
+    }
+    line = 'FAIL  SCORE coherence :: ' + e.message;
+    results.push({ ok: false, line });
+    return;
+  }
+  results.push({ ok, line });
+}
+
 function runCheck() {
   let stores;
   try { stores = readStores(); }
@@ -308,6 +368,7 @@ function runCheck() {
   checkMilestones(scan, stores.ms, stores.plan, results);
   checkWorkUnits(stores.plan, results);
   checkPrdShape(scan, stores.plan, results);
+  checkScoreboard(results);
   const sq = checkSqliteCoherence(stores.plan);
   for (const r of sq.results) results.push(r);
   let passed = 0;
@@ -335,7 +396,8 @@ function runSeedTasks() {
   }
   const db = store.db;
   const units = plan.work_units || [];
-  const rels = plan.relations || [];
+  const rels = (plan.relations || []).filter((r) =>
+    ['discovered_by', 'spawned_from'].indexOf(r.type) === -1); /* E15 attribution stays out of task_deps */
 
   /* The board maps tasks to columns by task.status === column.id, so each
    * status needs a columns row whose id IS the status. createColumn generates

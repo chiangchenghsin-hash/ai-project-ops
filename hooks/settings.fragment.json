@@ -1,5 +1,5 @@
 {
-  "_comment": "Merge these two keys into a PROJECT-LEVEL settings file, never the user-global one. Verified against the local Claude Code and WorkBuddy settings.json formats on 2026-11-08. Replace <SKILL_ROOT> with the absolute path to this skill package.",
+  "_comment": "Merge these keys into a PROJECT-LEVEL settings file, never the user-global one. Verified against the local Claude Code and WorkBuddy settings.json formats on 2026-11-08; the PreCompact / SessionStart pair was added 2026-11-26 from the E0 fact lock (claude-code v2.1.330 hook schema: PreCompact payload trigger manual|auto, SessionStart matchers startup/resume/clear/compact/fork); the TaskCreated / TaskCompleted pair was added 2026-11-28 (E15, fact-lock F1-F3: payload carries task_id + task_subject, events fire only in sessions with the Task tools). Replace <SKILL_ROOT> with the absolute path to this skill package. matcher: empty = all triggers; SessionStart uses matcher=compact so the re-injection fires only after a compaction.",
   "UserPromptSubmit": [
     {
       "matcher": "",
@@ -20,6 +20,71 @@
           "type": "command",
           "command": "node \"<SKILL_ROOT>/scripts/discipline-gate.js\"",
           "timeout": 15
+        },
+        {
+          "type": "command",
+          "command": "node \"<SKILL_ROOT>/scripts/context-gate.js\"",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "PreCompact": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"<SKILL_ROOT>/scripts/compact-state.js\"",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "SessionStart": [
+    {
+      "matcher": "compact",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"<SKILL_ROOT>/scripts/compact-state.js\"",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "TaskCreated": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"<SKILL_ROOT>/scripts/task-sync.js\"",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "TaskCompleted": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"<SKILL_ROOT>/scripts/task-sync.js\"",
+          "timeout": 5
+        }
+      ]
+    }
+  ],
+  "SubagentStop": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"<SKILL_ROOT>/scripts/handback-check.js\" --subagent-stop",
+          "timeout": 5
         }
       ]
     }

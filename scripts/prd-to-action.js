@@ -49,6 +49,12 @@ const GO = '\u00AB';
 const GC = '\u00BB';
 const RUNNERS = ['node', 'python', 'python3'];
 const REL_TYPES = ['FS', 'SS', 'FF', 'SF'];
+/* E15 attribution edge types (discovered_by / spawned_from): child -> parent,
+   appendable after completion ("the graph grows"). They are dangling-checked
+   like progress edges but EXCLUDED from the acyclic pass - a discovered_by
+   edge pointing back at an ancestor would otherwise fake a cycle. */
+const ATTR_TYPES = ['discovered_by', 'spawned_from'];
+const CATEGORIES = ['discovery', 'solution', 'verification', 'blocking'];
 const STATUSES = ['pending', 'in_progress', 'done', 'skipped'];
 const OWNER_TYPES = ['human', 'main', 'subagent', 'team'];
 const TIERS = ['S', 'M', 'L', 'XL'];
@@ -159,11 +165,15 @@ function relationsOk(relations, wIds) {
   for (const r of relations) {
     if (!wset.has(r.from)) problems.push('dangling from: ' + r.from);
     if (!wset.has(r.to)) problems.push('dangling to: ' + r.to);
-    if (REL_TYPES.indexOf(r.type) === -1) problems.push('bad type: ' + r.type);
+    if (REL_TYPES.indexOf(r.type) === -1 && ATTR_TYPES.indexOf(r.type) === -1) {
+      problems.push('bad type: ' + r.type);
+    }
+    if (r.from === r.to) problems.push('self edge: ' + r.from);
   }
   const indeg = {}; const adj = {};
   wIds.forEach((id) => { indeg[id] = 0; adj[id] = []; });
   for (const r of relations) {
+    if (ATTR_TYPES.indexOf(r.type) !== -1) continue; /* attribution: no acyclicity claim */
     if (wset.has(r.from) && wset.has(r.to)) { adj[r.from].push(r.to); indeg[r.to] += 1; }
   }
   const q = wIds.filter((id) => indeg[id] === 0);
@@ -322,6 +332,9 @@ function runChecks(prdText, msText, planText) {
       if (mIds.indexOf(w.milestone_id) === -1) p.push(w.id + ': bad milestone_id');
       if (OWNER_TYPES.indexOf(w.owner_type) === -1) p.push(w.id + ': bad owner_type');
       if (STATUSES.indexOf(w.status) === -1) p.push(w.id + ': bad status');
+      if (w.category !== undefined && CATEGORIES.indexOf(w.category) === -1) {
+        p.push(w.id + ': bad category ' + w.category);
+      }
       if (TIERS.indexOf(w.tier) === -1) p.push(w.id + ': bad tier');
       if (!(typeof w.progress === 'number' && w.progress >= 0 && w.progress <= 100)) p.push(w.id + ': progress');
       if (!(typeof w.start_offset_h === 'number' && typeof w.end_offset_h === 'number' && w.start_offset_h < w.end_offset_h)) p.push(w.id + ': offsets');
@@ -383,8 +396,9 @@ function runChecks(prdText, msText, planText) {
       }
     }
     xOk = p.length === 0;
+    const attrN = (plan.relations || []).filter((r) => ATTR_TYPES.indexOf(r.type) !== -1).length;
     xEv = xOk ? (wu.length + ' work units, >=2 for every milestone that owns units, ' +
-      (plan.relations || []).length + ' relations; main_line/sub_lines/relations consistent across both files; ' +
+      (plan.relations || []).length + ' relations (' + attrN + ' attribution); main_line/sub_lines/relations consistent across both files; ' +
       (Array.isArray(plan.goals) ? plan.goals.length + ' goals cover ' + mIds.length + ' milestones exactly once; ' : '') +
       (plan.milestones || []).length + ' milestone statuses equal across prd/ms/plan') : p.join(' | ');
   }
@@ -461,7 +475,28 @@ function negative() {
     out.push((detected ? 'PASS  ' : 'FAIL  ') + 'negative: gate A detects the injected phrase :: ' + (A ? A.evidence : 'missing'));
     out.push((othersFailed.length === 0 ? 'PASS  ' : 'FAIL  ') + 'negative: no other gate fired (discrimination) :: other failures=[' + othersFailed.join(',') + ']');
 
-    proven = detected && cleanExit === 0 && tamperedExit === 2 && originalUntouched && injectedCount >= 1 && othersFailed.length === 0;
+    /* E15 second injection: attribution edges and category must discriminate.
+       The dangling discovered_by edge is injected into BOTH JSON stores so the
+       cross-file consistency gate stays quiet and only E fires; the bad
+       category rides the plan work_units only and must trip X. */
+    const attrEdge = [{ from: 'W1', to: 'W-does-not-exist', type: 'discovered_by', lag: 0 }];
+    const badMs = JSON.parse(inputs.ms); badMs.relations = (badMs.relations || []).concat(attrEdge);
+    const badPlan = JSON.parse(inputs.plan); badPlan.relations = (badPlan.relations || []).concat(attrEdge);
+    const attrChecks = runChecks(inputs.prd, JSON.stringify(badMs), JSON.stringify(badPlan));
+    const E = attrChecks.find((c) => c.id === 'E');
+    const attrDetected = !!(E && !E.ok && E.evidence.indexOf('dangling to: W-does-not-exist') !== -1);
+    const attrOthers = attrChecks.filter((c) => c.id !== 'E' && !c.ok).map((c) => c.id);
+    out.push((attrDetected ? 'PASS  ' : 'FAIL  ') + 'negative: gate E catches a dangling attribution edge :: ' + (E ? E.evidence.slice(0, 140) : 'missing'));
+    out.push((attrOthers.length === 0 ? 'PASS  ' : 'FAIL  ') + 'negative: attribution injection fires no other gate :: other failures=[' + attrOthers.join(',') + ']');
+    const badCat = JSON.parse(inputs.plan);
+    if ((badCat.work_units || [])[0]) badCat.work_units[0].category = 'not-a-category';
+    const catChecks = runChecks(inputs.prd, inputs.ms, JSON.stringify(badCat));
+    const X = catChecks.find((c) => c.id === 'X');
+    const catDetected = !!(X && !X.ok && X.evidence.indexOf('bad category') !== -1);
+    out.push((catDetected ? 'PASS  ' : 'FAIL  ') + 'negative: gate X catches a bad category :: ' + (X ? X.evidence.slice(0, 140) : 'missing'));
+
+    proven = detected && cleanExit === 0 && tamperedExit === 2 && originalUntouched && injectedCount >= 1 &&
+      othersFailed.length === 0 && attrDetected && attrOthers.length === 0 && catDetected;
     out.push(proven
       ? 'NEGATIVE CONTROL: PASS :: gate DETECTED "' + INJECT + '" and would exit 2; discrimination proven'
       : 'NEGATIVE CONTROL: FAIL :: gate did not discriminate as expected');

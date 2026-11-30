@@ -1,6 +1,6 @@
 {
   "name": "command-panel",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "private": true,
   "description": "Hour-axis gantt x work-division kanban over a SQLite single source of truth",
   "engines": {

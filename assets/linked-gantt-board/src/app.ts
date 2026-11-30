@@ -492,7 +492,7 @@ namespace CP {
 
   async function init(): Promise<void> {
     layer = byId('modalLayer'); sheet = byId('modalSheet'); toastEl = byId('toast');
-    initGantt(); initBoard(); initDesk(); initLedger(); initMilestones();
+    initGantt(); initBoard(); initDesk(); initLedger(); initMilestones(); initCaps();
     store.subscribe(paintSelectionFalse);
     store.subscribe(patchCharter);
     store.subscribe(patchSidebar);

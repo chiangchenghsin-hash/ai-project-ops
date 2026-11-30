@@ -550,6 +550,7 @@ var CP;
         CP.initDesk();
         CP.initLedger();
         CP.initMilestones();
+        CP.initCaps();
         CP.store.subscribe(paintSelectionFalse);
         CP.store.subscribe(patchCharter);
         CP.store.subscribe(patchSidebar);

@@ -20,18 +20,20 @@ unattended automation. Ships as a Claude Code / WorkBuddy skill.
 | `references/metering.md` | Token/cost metering rules + measured on/off protocol |
 | `references/panel.md` | Human–AI command panel spec + presence gate for scheduled jobs |
 | `references/linked-board-reference.md` | Spec↔implementation map, run/verify commands, remaining gaps for the shipped panel |
+| `references/cloud-track.md` | PHASE-2 cloud-track control surface spec: Projects coordinator ledger contract, headless defer-queue route notes (never built), managed-settings hook seeding |
 | `references/packaging-spec.md` | Official 8-field frontmatter, `@references` layout, zip rules, red lines, release checklist |
 | `references/response-style-ste100.md` | 80% ASD-STE100 controlled response style, graded provenance, Chinese adaptation and the mandatory fact-retention gate |
 | `references/effectiveness.md` | C4 confirmatory no-skill round: UNCERTAIN verdict, exact p, failure cells, threat reconciliation and the 18.0/20 caveat |
 | `assets/linked-gantt-board/` | Working TypeScript panel + SQLite service (starter kit): hour-axis gantt, linked drag, custom status columns, command snapshot, issue ledger, metering, CDP verification |
 | `assets/linked-gantt-board/data/milestone-plan.json` | Panel milestone-plan data: main line, sub-lines and relations (one of the three I9 single sources) |
 | `docs/PRD.md` | PRD source for milestone structure; the plan backbone per SKILL.md section 13 |
+| `docs/ONBOARDING.md` | Half-page start here: coverage matrix (local / cloud / self-hosted) + first-30-min commands |
 | `docs/evidence/milestones.json` | Machine-readable milestone structure (I9 single source) |
 | `references/prd-to-action.md` | PRD-to-action harness map: Phase 0 INGEST, Milestone template and the adversarial gate wiring |
-| `scripts/` | `validate_skill.py`, `verify.js`, `localize_check.py`, `session-start.js`, `discipline-gate.js`, `prd-to-action.js`, `issue.js`, `scaffold.js`, `selftest-discipline.js`, `merge-hooks.py`, `package.py` |
+| `scripts/` | `validate_skill.py`, `verify.js`, `localize_check.py`, `session-start.js`, `discipline-gate.js`, `compact-state.js`, `task-sync.js`, `plan-sync.js`, `context-gate.js`, `ccs_probe.js`, `memory-audit.js`, `handback-check.js`, `prd-to-action.js`, `issue.js`, `scaffold.js`, `selftest-discipline.js`, `merge-hooks.py`, `package.py` |
 | `templates/` | Blank `TASK-LOG.template.md`, `PLAN.template.md`, `pdca-entry.template.md`, `subagent-brief.template.md` — instantiate with `node scripts/scaffold.js` |
-| `hooks/` | `settings.fragment.json` + `INSTALL.md`: project-level UserPromptSubmit / Stop hooks, never user-global |
-| `docs/DISCIPLINE-INVARIANTS.md` | The ten machine-checked invariants (I1-I10), fail-open rules, wiring status and the negative control |
+| `hooks/` | `settings.fragment.json` + `INSTALL.md`: project-level UserPromptSubmit / Stop / PreCompact / SessionStart(compact) / TaskCreated / TaskCompleted hooks, never user-global |
+| `docs/DISCIPLINE-INVARIANTS.md` | The machine-checked invariants (I1-I10 plus the I12/I13/I16 rows), fail-open rules, wiring status and the negative control |
 | `docs/competitive-synthesis.md` | R17 competitive synthesis: four claims, never-copy list, six ordered build-first items |
 | `docs/BENCHMARK-ADOPTION.md` | R17 -> shipped landing map; every build-first item has a status and code evidence |
 | `docs/REMEDIATION-PLAN-C9.md` | Pre-registered C9 plan: A1-A8 acceptance, failure cells, mutually exclusive ownership, non-goals |
@@ -65,7 +67,7 @@ transparency slider, and colored sidebar icons. See
 9. **Rework, replanning & sync loops** — rework = new PDCA entry + its own gantt bar; deterministic sync scripts; memory↔todos boundary; git for artifacts, SQLite for state.
 10. **Script-value judgment** — repeated deterministic flows become versioned scripts (BACKGROUND / CONDITIONS / VERSION header); the AI proactively proposes scripting.
 11. **Response style** — softened ASD-STE100 controlled style for every surface a human reads, behind a fact-retention gate.
-12. **Hooks** — project-level UserPromptSubmit + Stop hooks make the discipline unbypassable: issue-ledger touch, per-turn PDCA growth, invariants I1-I10.
+12. **Hooks** — project-level UserPromptSubmit + Stop + PreCompact + SessionStart(compact) hooks make the discipline unbypassable: issue-ledger touch, per-turn PDCA growth, pre-compaction state writes, and the discipline invariants.
 13. **PRD-to-action** — the plan backbone (I9): PRD + milestones.json + milestone-plan.json are one source; adversarial milestone gate blocks vague plans.
 14. **Competitive research is a gate** — research lands in templates and a benchmark-adoption chain (I10), never as a standalone report.
 
@@ -78,7 +80,8 @@ Claude Code — copy (or clone) this folder into your skills directory:
 ```
 
 Restart Claude Code; the skill triggers on task-logging / delegation / metering /
-panel / scheduling questions.
+panel / scheduling questions. New here? Start at
+[docs/ONBOARDING.md](docs/ONBOARDING.md) (coverage matrix + first 30 minutes).
 
 WorkBuddy — install under either scope:
 
@@ -141,6 +144,41 @@ for what the sample implements and what it deliberately does not (presence-gated
 jobs, measured on/off probes, module inventory / archive map, virtualized
 tables). A page that merely opens is not evidence; paste the CDP suite's PASS
 lines.
+
+## Compression discipline (R3)
+
+Compaction summarizes the conversation and working context is lost with it.
+This package keeps a write-then-release loop around compaction:
+
+- **PreCompact hook** (`scripts/compact-state.js`): idempotently overwrites
+  `docs/evidence/session-state.json` (scoreboard, open issues, plan state —
+  facts recomputable from the tree) and appends a trigger record to
+  `docs/evidence/compact-events.json`. If the state write fails the hook exits
+  2 and compaction is blocked ("rebuild state first"). Platform exception: a
+  reactive (prompt-too-long) compaction overrides the block, so two covers
+  remain — invariant I12 (the gate goes red on a stale state file) and the
+  warning line below.
+- **SessionStart hook, `matcher: compact`** (never `PostCompact` — its output
+  does not re-enter the conversation): injects three lines — where the state
+  file is, to verify it first, and whether the last write succeeded (it warns
+  when it did not).
+
+Restore loop after any compaction: read the state file, then
+`node scripts/compact-state.js --verify` (field-by-field recorded-vs-live
+comparison; exit 0 all-match, 2 drift).
+
+### Tuning when compaction fires (version matrix)
+
+| lever | how | proven at | grade |
+|---|---|---|---|
+| `/autocompact [auto\|N]` | slash command; companion CLI flag `--autocompact` (min 100k tokens) | claude-code v2.1.330 | binary-verified |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | env var; takes precedence over commands, flags and settings | claude-code v2.1.330 | binary-verified |
+| `autoCompactWindow` | settings key (top-level and per-model) | claude-code v2.1.330 | docs-verified |
+| k/M suffix on the window (e.g. `160k`) | env value parsing | claimed v2.1.304+ | UNVERIFIED secondary source |
+| lower-bound-only window adjustment | env value semantics | claimed v2.1.312+ | UNVERIFIED secondary source |
+| PreCompact block (exit 2), SessionStart matchers | hook contract | claude-code v2.1.330 | binary-verified |
+
+Full claim ledger with sources: [docs/evidence/enhance/fact-lock.md](docs/evidence/enhance/fact-lock.md).
 
 ## License
 

@@ -10,7 +10,16 @@ writes nothing). --apply writes the target after creating <target>.bak.
 '/users/' and '/.claude/settings.json' at global scope. Exit 0 success,
 1 bad input, 2 on a blocked global target.
 
-VERSION: 1.0.0 - initial idempotent project-level hook merge.
+Format fork (E4-LOCK finding 2026-11-28): Claude Code settings.json nests
+hook events under a top-level "hooks" map (evidence: the live settings on this
+machine carry hooks.PreToolUse), while WorkBuddy-style targets take event keys
+at the top level. The merge nests when the target already has a "hooks" object
+or the target path contains '/.claude/', and stays top-level otherwise. The
+fragment's <SKILL_ROOT> placeholder is substituted with the package root
+(parent of hooks/) so an install fires out of the box.
+
+VERSION: 1.1.0 - nested-vs-toplevel format fork + <SKILL_ROOT> substitution.
+1.0.0 - initial idempotent project-level hook merge.
 """
 import argparse
 import json
@@ -52,9 +61,23 @@ def main() -> int:
             print("FAIL  target is not valid JSON :: " + str(e))
             return 1
 
+    root = str(frag_path.resolve().parent.parent).replace("\\", "/")
+    if len(root) > 2 and root[1] == ":":
+        root = root[0].lower() + root[1:]  # stable drive letter for dedup
+    for entries in frag.values():
+        for entry in entries:
+            for h in entry.get("hooks", []):
+                if isinstance(h.get("command"), str):
+                    h["command"] = h["command"].replace("<SKILL_ROOT>", root)
+
+    low_t = tgt.as_posix().lower()
+    hooks_map = current
+    if isinstance(current.get("hooks"), dict) or ".claude/" in low_t:
+        hooks_map = current.setdefault("hooks", {})
+
     added = 0
     for event, entries in frag.items():
-        arr = current.setdefault(event, [])
+        arr = hooks_map.setdefault(event, [])
         for entry in entries:
             commands = [h.get("command") for h in entry.get("hooks", [])]
             if any(h.get("command") in commands for e2 in arr

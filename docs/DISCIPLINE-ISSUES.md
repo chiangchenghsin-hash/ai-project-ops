@@ -8,7 +8,7 @@
 
 Regenerate with `node scripts/issue.js regen-doc`.
 
-Source: two human reports from real usage (2026-11-08) plus defects found by the main session. 39 registered, 38 done, 1 open, 0 reopen events.
+Source: two human reports from real usage (2026-11-08) plus defects found by the main session. 45 registered, 43 done, 2 open, 0 reopen events.
 
 | id | status | title | reply |
 |---|---|---|---|
@@ -51,7 +51,13 @@ Source: two human reports from real usage (2026-11-08) plus defects found by the
 | I-037 | done | Work board: kanban + hour axis on one linked page | R32 FIXED: Work board one page (kanban 40% + hour axis 60%, persisted split, stacked fallback), card<->bar cross-highlight, one-dataset drag, Plan full-page tree. Battery 213/213. |
 | I-038 | done | Milestone plan: human CRUD + clickable task detail drawer | R32 FIXED: row-click detail drawer (fields + notes + relations + audit), CRUD via four-store atomic commits with per-class gate green, add-child with fresh ids, cascade delete behind dependents confirm, cancel zero-writes. Battery 213/213. |
 | I-039 | done | Work board tabbed presentation (kanban / hour axis) instead of the side-by-side squeeze | Closed by the R36 round: two-tab Work board ([Work board] / [Hour axis], cp.wb-tab), explicit cross-view jumps, split + hover retired; battery 236/236 PASS exit 0; judged PASS in docs/TASK-LOG.md 2026-11-14. |
-OPEN = 1.
+| I-040 | done | Handback rejected over evidence budget: docs/evidence/enhance/handback-demo.md (25>20 body lines) - re-submit within budget | Re-submit within budget passed (18/20 body lines, pointers excluded); demo rejection trace for E1 acceptance A2 closed. |
+| I-041 | done | Entry prose budget: lock/judged ritual text is a growing context tax - budget the skeleton, cut prose never gates | Fixed: entry budget rules in templates/pdca-entry.template.md + references/task-log-pdca.md (lock = scope <=6 + acceptance <=6 + red lines <=2; judged P/D <=6, Act <=4; Check evidence never capped; acceptance full text stays in the plan, entries cite ids). The META lock/judged pair 2026-11-27 is the first sample under it. |
+| I-042 | done | Gate audit on false positives/negatives: I5 dangling check is vacuous, I4/I5/I6 lack negative controls, I3 trips on code-fence generics | Fixed: I5 dangling/orphans now judged against module-deps.json declared node vocabulary (was edge-derived and self-consistent = never fired; no vocabulary now reports UNCERTAIN not green); I4/I5/I6 negative controls added (K1-K3); I3 strips fenced/inline code before placeholder scan (K4 discrimination); I1/I2 fix hints name session-start.js. selftest 50/50. |
+| I-043 | done | v1.1 correction doc (2026-11-28) reviewed: 13 claims graded, dispositions D-1..D-6 pending receipt | Review done against today's official-docs fetches + E0 fact-lock + live tree. Verdicts: C1 PreCompact per-trigger block semantics VERIFIED but CONFLICTS with A5 'reactive override' half (docs: recovery-compaction block -> request fails) pending binary re-test; C5 defer is PreToolUse + headless -p single-call ONLY (not PermissionRequest) -> E6 stays template triage, defer queue = P2; C6 cloud threads do not run repo settings.json hooks at all (STRONGER) -> coverage matrix required in README/SKILL; C4 agent-memory + workflows audit surface VERIFIED (MEMORY.md 200 lines/25KB cap is index-only); C7 hooks-in-subagents VERIFIED -> I13-a SubagentStop mount feasible. Full memo: .research/enhance-v11-review-2026-11-28.md. Numbering: v1.1's I16/I17 fold into upgrade checklist + E10 revalidation (our I16 = bypass records stands). Status: awaiting A2UI receipt on D-1..D-6; no implementation touched. |
+| I-044 | open | New-stack prompt set + MCP-bridge prompts reviewed: wheel boundary fixed, v1.2 re-plan proposed (R-1..R-4 pending) | E3 landed 2026-11-28 (W22): context-gate.js v1.0.0 shadow probe on the Stop chain - measured total = last transcript usage block sum (gate-grade, fact-lock D1), L0/L1/L2 split ADVISORY-ONLY, 22.5% buffer UNVERIFIED-community never gated; per-run JSONs + last.json in docs/evidence/enhance/context-probe/; --statusline mode (null-safe, same-formula cross-check). I11 landed SHADOW (UNCERTAIN, never blocks; HARD flip only via E4 calibration per B-1). Selftest 57/57 (3 E3 cases). A4: 22 real runs over the live transcript, zero exits, archived. One mid-round leak fix (probe paths redacted to <HOME>/; validator leaks=0 after re-run). Next: W23 (E4 calibration) awaiting order. |
+| I-045 | done | E15 spec: native task-event WBS write-back + emergent work model (attribution edges, category, emergence rate) | Landed 2026-11-28 per the pasted spec (consensus 1-4). task-sync.js on TaskCreated/TaskCompleted parses W-number -> plan-sync --set (record-only, fail-open, I16 on write failure); schema additive: discovered_by/spawned_from attribution edges (excluded from acyclic pass) + category (discovery/solution/verification/blocking); I17 is shadow-only (wbs-shadow.json, never blocks - Stop-nag withdrawn); AGENTS.md protocol + memory topic; selftest 53/53 (K5 flip positive / K6 record-only / K7 shadow discrimination); prd-to-action 10/10 + --negative extended (attribution + category injections). W31 (first real use: category=solution, discovered_by W19) flipped via plan-sync --set; W30 backfilled discovered_by W19; emergence 2/31 measured for R7. Next: W20 (E13) awaiting order. |
+OPEN = 2.
 
 ## What this ledger proves
 
@@ -61,7 +67,7 @@ from the second human report and I-013 from the main session's re-check; every
 one carries a reply with pasted evidence, and only the main session closed
 them. I-006 was CORRECTED at C9: the arrow-line overlay was ALREADY built
 (`gantt.ts:139-154`, `:308`). Current state is always the count line above
-(39 registered, 38 done, 1 open) - never a cached
+(45 registered, 43 done, 2 open) - never a cached
 sentence. A stale open item is itself a defect: re-check the code before
 asserting "still open", and never report a partial fix as done.
 

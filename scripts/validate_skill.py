@@ -54,6 +54,14 @@ BINARY_EXT = {
 # not depend on a previous run's result (determinism).
 EXCLUDE_FILES = {"docs/evidence/validation-report.json"}
 
+# Machine-local instance seed: the add-on capability registry stores the REAL
+# install paths of the optional packs (the panel's "Copy source path" copies
+# them verbatim), so its source_path/provenance values legitimately carry this
+# machine's home directory. ABS_PATH scanning skips ONLY this one file;
+# credential scanning still applies to it. Do not extend casually - a release
+# zip should exclude or scrub this file before sharing outside the machine.
+ABS_PATH_EXEMPT = {"assets/linked-gantt-board/data/capabilities.json"}
+
 # Tooling scratch and runtime state are local dev residue, never package
 # content. The scans skip them so a developer tree with a running panel or a
 # browser-automation scratch folder is not reported as a package defect.
@@ -364,8 +372,9 @@ def main():
 
     leaks = []
     for r, data in iter_text_files():
-        for m in ABS_PATH.finditer(data):
-            leaks.append(r + ": path " + repr(m.group(0)))
+        if r not in ABS_PATH_EXEMPT:
+            for m in ABS_PATH.finditer(data):
+                leaks.append(r + ": path " + repr(m.group(0)))
         for m in CRED.finditer(data):
             leaks.append(r + ": credential " + repr(m.group(0)[:40]))
     add("no_absolute_personal_paths_or_credentials",
@@ -389,7 +398,7 @@ def main():
     report = {
         "schema": "ai-project-ops/validation-report/v1",
         "tool": "scripts/validate_skill.py",
-        "version": "1.2.0",
+        "version": "1.2.1",
         "deterministic": True,
         "summary": {
             "total": len(CHECKS),

@@ -16,7 +16,11 @@
  * cap at 1 MiB -> 413 {error} with stream abort (never buffer past the cap).
  * Responses carry X-Content-Type-Options: nosniff. CSP is DEFERRED as a named
  * follow-up (inline-handler audit risk in panel UI) - not set here.
- * VERSION: 2.5.0 - I-035 R35: GET /api/stats serves store.stats - the pure
+ * VERSION: 2.6.0 - I-041 R39: PUT /api/capabilities/:id (store.updateCapability)
+ * serves the add-on capabilities registry human door; POST
+ * /api/import/capabilities rides the existing generic import route behind
+ * db.js's allow-list; /api/state gains the additive capabilities field -
+ * no frozen contract changed. 2.5.0 - I-035 R35: GET /api/stats serves store.stats - the pure
  * ops-stats derivation (approval pass / human wait / completion / member
  * load) with zero writes; additive route, no frozen contract changed.
  * 2.4.0 - I-038 R32: PUT /api/plan/structure now serves six kinds
@@ -207,6 +211,11 @@ const server = http.createServer(async (req, res) => {
 
     if ((m = p.match(/^\/api\/issues\/(.+)$/)) && method === 'PUT') {
       return json(res, 200, store.updateIssue(decodeURIComponent(m[1]), await body(req)));
+    }
+    /* I-041 R39: capabilities registry human door (validated in db.js;
+       validation failures surface as 400 with zero writes). */
+    if ((m = p.match(/^\/api\/capabilities\/(.+)$/)) && method === 'PUT') {
+      return json(res, 200, store.updateCapability(decodeURIComponent(m[1]), await body(req)));
     }
     if (p === '/api/command' && method === 'PUT') return json(res, 200, store.setCommand((await body(req)).text));
     /* I-019: queryable desk event history for the four desk sheets. */

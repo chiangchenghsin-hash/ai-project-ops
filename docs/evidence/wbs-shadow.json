@@ -1,0 +1,96 @@
+{
+  "schema": "ai-project-ops.wbs-shadow/1.0",
+  "notes": [
+    {
+      "at": "2026-11-28T09:16:28.097Z",
+      "session_id": "s-2026-11-28-698779",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 130,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:16:49.808Z",
+      "session_id": "s-2026-11-28-698779",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 130,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:17:27.384Z",
+      "session_id": "s-2026-11-28-698779",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 130,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:18:23.435Z",
+      "session_id": "s-2026-11-28-698779",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 131,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:18:33.376Z",
+      "session_id": "s-2026-11-28-698779",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 131,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:24:44.476Z",
+      "session_id": "s-2026-11-28-594b20",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 132,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:25:03.147Z",
+      "session_id": "s-2026-11-28-594b20",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 132,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:25:48.727Z",
+      "session_id": "s-2026-11-28-594b20",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 133,
+      "plan_digest": "8afa0a1823b43b15"
+    },
+    {
+      "at": "2026-11-28T09:29:22.336Z",
+      "session_id": "s-2026-11-28-d51f7c",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 134,
+      "plan_digest": "cdd8834acb4c75f3"
+    },
+    {
+      "at": "2026-11-28T09:29:48.114Z",
+      "session_id": "s-2026-11-28-d51f7c",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 134,
+      "plan_digest": "cdd8834acb4c75f3"
+    },
+    {
+      "at": "2026-11-30T08:46:35.430Z",
+      "session_id": "s-2026-11-30-a9d6fc",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 141,
+      "plan_digest": "c53cb225a67f8cce"
+    },
+    {
+      "at": "2026-11-30T08:47:31.705Z",
+      "session_id": "s-2026-11-30-a9d6fc",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 141,
+      "plan_digest": "c53cb225a67f8cce"
+    },
+    {
+      "at": "2026-11-30T08:47:48.260Z",
+      "session_id": "s-2026-11-30-a9d6fc",
+      "kind": "pdca-grew-digest-unchanged",
+      "entries": 141,
+      "plan_digest": "c53cb225a67f8cce"
+    }
+  ]
+}

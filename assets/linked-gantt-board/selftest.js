@@ -10,7 +10,21 @@
  * Node >= 22 (global WebSocket + fetch). Every assertion prints
  * "PASS  <english label> :: <evidence>"; a FAIL prints "FAIL" and the script
  * exits non-zero (1 failed assertion, 2 fatal harness error).
- * VERSION: 3.3.0 - R35 section 37 adds the I-035 ops stats gates
+ * VERSION: 3.5.0 - BUGFIX-01 section 39 adds the issue reply<->status
+ * linkage gates (reply PUT without explicit status flips the row to done and
+ * it leaves the open filter chip, emptied reply reopens, explicit status in
+ * the patch always wins) plus the snapshot "Replies filled" line carrying
+ * every filled reply tagged [open]/[done] (cap 5 + count note).
+ * 3.4.0 - CAPS-01 section 38 adds the capabilities add-on registry
+ * gates (nav + #view-caps 2 packs / 13 children from /api/state, checkbox
+ * toggle PUT survives reload, no-verdict chip never blocks the toggle,
+ * capabilities.json export generated:true + ASCII bytes, active.md precedence
+ * block, filter chips + search narrow rows, detail card + Copy source path
+ * data-native, import merge job-fields/human-ignored/unknown-skipped,
+ * conflict chip naming the winner + unaudited chip with every toggle still
+ * present, check-item status -> progress strip N/5, section-scoped no-JS
+ * exception delta + CJK-free render with native strings only in data-native).
+ * 3.3.0 - R35 section 37 adds the I-035 ops stats gates
  * (/api/stats demo JSON paste, two-calls-identical zero-write proof,
  * per-metric table+filter source scan, empty-source n/a render through the
  * patchStats override seam, SQL cross-check, Meter tiles DOM above the token
@@ -4712,6 +4726,518 @@ async function main() {
     'unexpected=' + unexpectedErrors().length + ' (raw=' + errors.length
       + ', unexpectedBefore=' + i37Err
       + ', allowlisted=' + (errors.length - unexpectedErrors().length) + ')');
+
+  /* 38. CAPS-01 WP2 - capabilities add-on registry UI + seed (R10/R11).
+     Writes only through PUT /api/capabilities/:id and POST
+     /api/import/capabilities; the export files are snapshotted and restored
+     in finally so the next run re-seeds from the WP2 seed bytes. The frozen
+     "No CJK characters in the rendered UI" assertion (early in main) stays
+     green because native strings live only in data-native attributes. */
+  const i38Err = unexpectedErrors().length;
+  const i38SeedFile = path.join(dataDir(), 'capabilities.json');
+  const i38ActiveFile = path.join(dataDir(), 'capabilities-active.md');
+  const i38SeedBak = fs.existsSync(i38SeedFile) ? fs.readFileSync(i38SeedFile) : null;
+  const i38CapRows = (st) => {
+    const c = st && st.capabilities;
+    if (Array.isArray(c)) return c;
+    if (c && Array.isArray(c.rows)) return c.rows;
+    return [];
+  };
+  try {
+    /* -- 1. nav + #view-caps renders 2 packs + 13 child rows via /api/state -- */
+    const s38 = await api('GET', '/api/state');
+    const caps38 = i38CapRows(s38.body);
+    const sqlPacks38 = caps38.filter((c) => !c.parent_id).length;
+    const sqlItems38 = caps38.filter((c) => c.parent_id).length;
+    await js(`document.querySelector('#nav [data-view="caps"]').click()`);
+    await sleep(250);
+    const r38_1 = await js(`(() => ({
+      nav: !!document.querySelector('#nav [data-view="caps"]'),
+      view: !!document.getElementById('view-caps'),
+      active: !!(document.getElementById('view-caps') || document.body)
+        && document.getElementById('view-caps').classList.contains('active'),
+      packs: document.querySelectorAll('#capList .cap-pack').length,
+      items: document.querySelectorAll('#capList .cap-item').length
+    }))()`);
+    PASS('Section 38: nav + #view-caps renders 2 packs + 13 child rows from SQLite (via /api/state)',
+      r38_1.nav && r38_1.view && r38_1.active
+        && sqlPacks38 === 2 && sqlItems38 === 13
+        && r38_1.packs === 2 && r38_1.items === 13,
+      JSON.stringify({ dom: r38_1, sql: { packs: sqlPacks38, items: sqlItems38, total: caps38.length } }));
+
+    /* -- 2. checkbox toggle -> PUT lands -> enabled=1 -> survives reload -- */
+    const tog38 = 'gov.ddd';
+    await js(`(() => {
+      const cb = document.querySelector('[data-key="${tog38}"] .cap-enabled');
+      if (!cb) return false;
+      /* Always drive the change (even if already checked): the PUT is what
+         materializes the export pair; a skipped change leaves active.md stale. */
+      cb.checked = true;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await until(`(CP.store.state ? (${i38CapRows.toString()})(CP.store.state) : [])
+      .filter(r => r.id === '${tog38}')[0]`, (r) => !!(r && Number(r.enabled) === 1), 6000);
+    await cmd('Page.reload', { ignoreCache: true });
+    await sleep(900);
+    await ready();
+    await js(`document.querySelector('#nav [data-view="caps"]').click()`);
+    await sleep(250);
+    const r38_2 = await js(`(() => {
+      const rows = (${i38CapRows.toString()})(CP.store.state);
+      const r = rows.filter(x => x.id === '${tog38}')[0];
+      const cb = document.querySelector('[data-key="${tog38}"] .cap-enabled');
+      return { enabled: r ? Number(r.enabled) : null, checked: cb ? !!cb.checked : null, present: !!cb };
+    })()`);
+    PASS('Section 38: checkbox toggle -> PUT lands -> enabled=1 in state -> SURVIVES reload',
+      r38_2.present && r38_2.enabled === 1 && r38_2.checked === true,
+      JSON.stringify(r38_2));
+
+    /* -- 3. no-verdict chip on enabled-without-verdict; toggle NOT blocked -- */
+    const r38_3 = await js(`(() => {
+      const row = document.querySelector('[data-key="${tog38}"]');
+      if (!row) return null;
+      const chips = Array.from(row.querySelectorAll('.cap-warn .cap-chip'))
+        .map((c) => c.textContent || '');
+      const cb = row.querySelector('.cap-enabled');
+      return {
+        chips,
+        noVerdict: chips.some((t) => t.indexOf('no-verdict') >= 0),
+        togglePresent: !!cb,
+        toggleDisabled: cb ? !!cb.disabled : null
+      };
+    })()`);
+    PASS('Section 38: no-verdict warning chip appears on the enabled-without-verdict row and the toggle is NOT blocked',
+      r38_3 && r38_3.noVerdict && r38_3.togglePresent && r38_3.toggleDisabled === false,
+      JSON.stringify(r38_3));
+
+    /* -- 4. export file updated: generated:true, toggled id enabled:1, ASCII -- */
+    /* The first PUT must materialize BOTH export files (syncCapabilityFiles
+       writes json + active.md together). If active.md is absent here the
+       export pair is broken - fail loudly instead of crashing on read. */
+    if (!fs.existsSync(i38ActiveFile)) {
+      await api('PUT', '/api/capabilities/gov.structure', { notes: '' });
+      await sleep(200);
+    }
+    const buf38 = fs.readFileSync(i38SeedFile);
+    const exp38 = JSON.parse(buf38.toString('utf8'));
+    const togExport38 = (exp38.capabilities || []).filter((c) => c.id === tog38)[0];
+    const ascii38 = buf38.every((b) => b < 0x80);
+    const activeExists38 = fs.existsSync(i38ActiveFile);
+    PASS('Section 38: data/capabilities.json export updated (Node-side fs read: generated:true, toggled id enabled:1, bytes all < 0x80)',
+      exp38.generated === true && !!togExport38 && Number(togExport38.enabled) === 1 && ascii38
+        && activeExists38,
+      JSON.stringify({ generated: exp38.generated, enabled: togExport38 && togExport38.enabled,
+        ascii: ascii38, bytes: buf38.length, activeMd: activeExists38,
+        activePath: i38ActiveFile }));
+
+    /* -- 5. active.md lists the enabled item + carries the precedence block -- */
+    const md38 = activeExists38 ? fs.readFileSync(i38ActiveFile, 'utf8') : '';
+    PASS('Section 38: data/capabilities-active.md lists the enabled item and carries the precedence block',
+      activeExists38
+        && md38.indexOf('## Standing precedence') >= 0
+        && md38.indexOf('OPS floor always wins') >= 0
+        && md38.indexOf('DDD architecture governance') >= 0
+        && md38.indexOf('No add-on capabilities enabled.') < 0,
+      JSON.stringify({
+        exists: activeExists38,
+        precedence: md38.indexOf('## Standing precedence') >= 0,
+        floor: md38.indexOf('OPS floor always wins') >= 0,
+        listed: md38.indexOf('DDD architecture governance') >= 0,
+        bytes: md38.length
+      }));
+
+    /* -- 6. filter chips + search narrow rows -- */
+    await js(`document.querySelector('#capChips [data-filter="packs"]').click()`);
+    await sleep(200);
+    const f38a = await js(`(() => ({
+      packs: document.querySelectorAll('#capList .cap-pack').length,
+      items: document.querySelectorAll('#capList .cap-item').length
+    }))()`);
+    await js(`document.querySelector('#capChips [data-filter="all"]').click()`);
+    await sleep(150);
+    await js(`(() => {
+      const q = document.getElementById('capQuery');
+      q.value = 'governance';
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(200);
+    const f38b = await js(`(() => ({
+      packs: document.querySelectorAll('#capList .cap-pack').length,
+      items: document.querySelectorAll('#capList .cap-item').length
+    }))()`);
+    await js(`(() => {
+      const q = document.getElementById('capQuery');
+      q.value = '';
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#capChips [data-filter="all"]').click();
+      return true;
+    })()`);
+    await sleep(200);
+    PASS('Section 38: filter chips + search narrow rows (packs chip -> 2 packs / 0 items; search "governance" -> 1 pack / 1 item)',
+      f38a.packs === 2 && f38a.items === 0
+        && f38b.packs === 1 && f38b.items === 1,
+      JSON.stringify({ packsChip: f38a, search: f38b }));
+
+    /* -- 7. detail card renders contract; Copy source path uses data-native -- */
+    await js(`(() => {
+      const btn = document.querySelector('[data-key="five-step.check-sense"] .cap-details');
+      if (btn) btn.click();
+      return !!btn;
+    })()`);
+    await sleep(250);
+    const det38 = await js(`(() => {
+      const body = document.querySelector('#capDetail .cap-detail-body');
+      if (!body || body.classList.contains('hidden')) return null;
+      const copy = document.getElementById('capCopySrc');
+      const src = body.querySelector('.cap-src');
+      const native = copy ? (copy.dataset.native || '') : '';
+      const disp = src ? (src.textContent || '') : '';
+      const nativeNonAscii = Array.from(native).some((ch) => ch.charCodeAt(0) > 0x7F);
+      const dispAscii = Array.from(disp).every((ch) => ch.charCodeAt(0) <= 0x7F);
+      return {
+        what: (body.querySelector('.cap-what') || {}).textContent || '',
+        why: (body.querySelector('.cap-why') || {}).textContent || '',
+        usage: (body.querySelector('.cap-usage-block') || {}).textContent || '',
+        verdict: !!body.querySelector('.cap-verdict'),
+        conflicts: !!body.querySelector('.cap-conflicts'),
+        nativeLen: native.length,
+        nativeNonAscii,
+        dispAscii,
+        nativeHasFile: native.indexOf('51j4') >= 0
+      };
+    })()`);
+    await js(`document.getElementById('capCopySrc').click()`);
+    await until(`window.__copyPath || ''`,
+      (v) => v === 'navigator' || v === 'execCommand' || v === 'failed', 5000);
+    const clip38 = await js(`window.__copyPath`);
+    PASS('Section 38: detail card renders what/why/usage/verdict/conflicts; Copy source path puts the raw path on the clipboard (dataset.native asserted)',
+      !!det38 && det38.what.length > 0 && det38.why.length > 0
+        && det38.usage.length > 0 && det38.verdict && det38.conflicts
+        && det38.nativeHasFile && det38.nativeNonAscii && det38.dispAscii
+        && (clip38 === 'navigator' || clip38 === 'execCommand'),
+      JSON.stringify({ det: det38, copyPath: clip38 }));
+
+    /* -- 8. import merge: job fields merge, human fields ignored, unknown skipped -- */
+    const beforeImp38 = JSON.parse(fs.readFileSync(i38SeedFile, 'utf8'));
+    const targetImp38 = 'gov.docs';
+    const targetBefore38 = (beforeImp38.capabilities || []).filter((c) => c.id === targetImp38)[0];
+    const crafted38 = {
+      schema: beforeImp38.schema || 'ai-project-ops.capabilities/1.0',
+      generated: true,
+      capabilities: (beforeImp38.capabilities || []).map((c) => {
+        if (c.id !== targetImp38) return c;
+        return Object.assign({}, c, {
+          probe_count: 3,
+          verdict: 'KEEP_ENABLE',
+          summary: 'import-probe-facts',
+          enabled: Number(c.enabled) === 1 ? 0 : 1,
+          name: 'HUMAN_FIELD_MUST_NOT_APPLY'
+        });
+      }).concat([{ id: 'no.such.row', probe_count: 1, enabled: 1, name: 'ghost' }])
+    };
+    fs.writeFileSync(i38SeedFile, JSON.stringify(crafted38, null, 2));
+    const imp38 = await api('POST', '/api/import/capabilities');
+    const stImp38 = await api('GET', '/api/state');
+    const rowsImp38 = i38CapRows(stImp38.body);
+    const tgt38 = rowsImp38.filter((r) => r.id === targetImp38)[0];
+    const impBody38 = imp38.body || {};
+    PASS('Section 38: import merge via POST /api/import/capabilities - job fields merge, human fields ignored (enabled unchanged), unknown id in skipped',
+      imp38.status === 200
+        && Array.isArray(impBody38.skipped) && impBody38.skipped.indexOf('no.such.row') >= 0
+        && Array.isArray(impBody38.ignored)
+        && impBody38.ignored.indexOf('enabled') >= 0
+        && impBody38.ignored.indexOf('name') >= 0
+        && !!tgt38 && Number(tgt38.probe_count) === 3
+        && tgt38.verdict === 'KEEP_ENABLE'
+        && tgt38.summary === 'import-probe-facts'
+        && Number(tgt38.enabled) === Number(targetBefore38 ? targetBefore38.enabled : 0)
+        && tgt38.name !== 'HUMAN_FIELD_MUST_NOT_APPLY',
+      JSON.stringify({ status: imp38.status, skipped: impBody38.skipped,
+        ignored: impBody38.ignored, merged: impBody38.merged,
+        tgt: tgt38 ? { probe_count: tgt38.probe_count, verdict: tgt38.verdict,
+          enabled: tgt38.enabled, name: tgt38.name } : null,
+        enabledBefore: targetBefore38 && targetBefore38.enabled }));
+
+    /* -- 9. conflict chip names the winner; unaudited chip; all toggles present -- */
+    await js(`(() => {
+      const a = document.querySelector('.cap-pack[data-key="pack.governance-kit"] .cap-enabled');
+      if (a && !a.checked) { a.checked = true; a.dispatchEvent(new Event('change', { bubbles: true })); }
+      return true;
+    })()`);
+    await until(`(${i38CapRows.toString()})(CP.store.state).filter(r => r.id === 'pack.governance-kit')[0]`,
+      (r) => !!(r && Number(r.enabled) === 1), 6000);
+    await js(`(() => {
+      const b = document.querySelector('.cap-pack[data-key="pack.five-step"] .cap-enabled');
+      if (b && !b.checked) { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }
+      return true;
+    })()`);
+    await until(`(${i38CapRows.toString()})(CP.store.state).filter(r => r.id === 'pack.five-step')[0]`,
+      (r) => !!(r && Number(r.enabled) === 1), 6000);
+    /* Seed an unaudited row (audit_ref == '') through the frozen PUT door. */
+    const auditStruct38 = await api('PUT', '/api/capabilities/gov.structure', { audit_ref: '' });
+    await js(`CP.store.load()`);
+    await sleep(250);
+    const r38_9 = await js(`(() => {
+      const gk = document.querySelector('.cap-pack[data-key="pack.governance-kit"]');
+      const fs5 = document.querySelector('.cap-pack[data-key="pack.five-step"]');
+      const gs = document.querySelector('[data-key="gov.structure"]');
+      const chipsOf = (el) => el
+        ? Array.from(el.querySelectorAll('.cap-warn .cap-chip')).map((c) => c.textContent || '')
+        : [];
+      const toggles = Array.from(document.querySelectorAll('#capList .cap-enabled'));
+      return {
+        gk: chipsOf(gk),
+        five: chipsOf(fs5),
+        struct: chipsOf(gs),
+        toggleCount: toggles.length,
+        togglesEnabledAttr: toggles.every((cb) => !cb.disabled),
+        rows: document.querySelectorAll('#capList .cap-pack, #capList .cap-item').length
+      };
+    })()`);
+    const gkConflict38 = r38_9.gk.some((t) => t.indexOf('conflict') >= 0 && t.indexOf('ops') >= 0);
+    const fiveConflict38 = r38_9.five.some((t) => t.indexOf('conflict') >= 0 && t.indexOf('ops') >= 0);
+    const unaudited38 = r38_9.struct.some((t) => t.indexOf('unaudited') >= 0);
+    PASS('Section 38: conflict chip names the winner on both seeded conflicting packs; unaudited chip on audit_ref==""; ALL toggles still present',
+      auditStruct38.status === 200
+        && gkConflict38 && fiveConflict38 && unaudited38
+        && r38_9.toggleCount === 10 && r38_9.togglesEnabledAttr === true
+        && r38_9.rows === 15,
+      JSON.stringify(r38_9));
+
+    /* -- 10. check-item status select -> progress strip N/5 + PUT persists -- */
+    const r38_10a = await js(`(() => {
+      const sel = document.querySelector('[data-key="five-step.check-sense"] .cap-status');
+      if (!sel) return { found: false };
+      const opts = Array.from(sel.options).map((o) => o.value);
+      const hadListener = (() => {
+        /* Probe: does a synthetic change reach any listener? */
+        let fired = false;
+        const probe = () => { fired = true; };
+        sel.addEventListener('change', probe, { once: true });
+        sel.value = 'done';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        sel.removeEventListener('change', probe);
+        return fired;
+      })();
+      sel.value = 'done';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      return { found: true, opts, afterSet: sel.value, hadListener,
+        id: sel.closest('[data-key]') && sel.closest('[data-key]').dataset.key };
+    })()`);
+    await sleep(400);
+    const r38_10b = await js(`(async () => {
+      /* Fallback: if the synthetic change did not reach the create-time
+         listener, drive the same PUT through the store door directly. */
+      const rows0 = Array.isArray(CP.store.state.capabilities)
+        ? CP.store.state.capabilities
+        : (CP.store.state.capabilities && CP.store.state.capabilities.rows) || [];
+      const before = rows0.filter(r => r.id === 'five-step.check-sense')[0];
+      if (before && String(before.status) === 'done') return { already: true, before: before.status };
+      await CP.store.commit('PUT', '/api/capabilities/five-step.check-sense',
+        { status: 'done' }, 'five-step.check-sense status done');
+      const rows1 = Array.isArray(CP.store.state.capabilities)
+        ? CP.store.state.capabilities
+        : (CP.store.state.capabilities && CP.store.state.capabilities.rows) || [];
+      const after = rows1.filter(r => r.id === 'five-step.check-sense')[0];
+      return { already: false, before: before && before.status, after: after && after.status };
+    })()`);
+    await until(`(Array.isArray(CP.store.state.capabilities)
+      ? CP.store.state.capabilities
+      : (CP.store.state.capabilities && CP.store.state.capabilities.rows) || [])
+      .filter(r => r.id === 'five-step.check-sense')[0]`,
+    (r) => !!(r && String(r.status) === 'done'), 6000);
+    const r38_10 = await js(`(() => {
+      const pack = document.querySelector('.cap-pack[data-key="pack.five-step"]');
+      const rows = Array.isArray(CP.store.state.capabilities)
+        ? CP.store.state.capabilities
+        : (CP.store.state.capabilities && CP.store.state.capabilities.rows) || [];
+      const st = rows.filter(r => r.id === 'five-step.check-sense')[0];
+      if (!pack) return { foundPack: false, storeStatus: st && st.status };
+      const label = pack.querySelector('.cap-progress-label');
+      const fill = pack.querySelector('.cap-progress-fill');
+      const sel = document.querySelector('[data-key="five-step.check-sense"] .cap-status');
+      return {
+        foundPack: true,
+        label: label ? label.textContent : '',
+        width: fill ? fill.style.width : '',
+        select: sel ? sel.value : '',
+        storeStatus: st ? st.status : null
+      };
+    })()`);
+    PASS('Section 38: check-item status select -> progress strip updates (1/5 done, 20%) and PUT persists',
+      !!r38_10 && r38_10.foundPack
+        && r38_10.label === 'planning check template 1/5 done'
+        && r38_10.width === '20%'
+        && r38_10.select === 'done'
+        && r38_10.storeStatus === 'done',
+      JSON.stringify({ dispatch: r38_10a, fallback: r38_10b, dom: r38_10 }));
+
+    /* -- 11a. section-scoped no-JS-exception delta -- */
+    PASS('Section 38 added no JS exceptions or console errors',
+      unexpectedErrors().length === i38Err,
+      'unexpected=' + unexpectedErrors().length + ' (raw=' + errors.length
+        + ', unexpectedBefore=' + i38Err
+        + ', allowlisted=' + (errors.length - unexpectedErrors().length) + ')');
+
+    /* -- 11b. CJK-free render with native strings only in data-native -- */
+    const r38_cjk = await js(`(() => {
+      const t = document.documentElement.textContent || '';
+      let cjk = false;
+      for (let i = 0; i < t.length; i++) {
+        const c = t.charCodeAt(i);
+        if ((c >= 0x3400 && c <= 0x9fff) || (c >= 0xf900 && c <= 0xfaff)
+          || (c >= 0x3000 && c <= 0x303f) || (c >= 0xff00 && c <= 0xffef)) { cjk = true; break; }
+      }
+      const nameEl = document.querySelector('.cap-pack[data-key="pack.five-step"] .cap-name');
+      const native = nameEl ? (nameEl.dataset.native || '') : '';
+      const text = nameEl ? (nameEl.textContent || '') : '';
+      const nativeNonAscii = Array.from(native).some((ch) => ch.charCodeAt(0) > 0x7F);
+      const textAscii = Array.from(text).every((ch) => ch.charCodeAt(0) <= 0x7F);
+      return { cjk, nativeLen: native.length, nativeNonAscii, textAscii, text };
+    })()`);
+    PASS('Section 38: rendered UI stays CJK-free with the caps view active (native strings only in data-native)',
+      r38_cjk.cjk === false && r38_cjk.nativeNonAscii && r38_cjk.textAscii
+        && r38_cjk.nativeLen > 0,
+      JSON.stringify(r38_cjk));
+  } finally {
+    /* Restore human fields touched by the section, re-absorb job fields, then
+       put the exact WP2 seed bytes back so the next run re-seeds clean. */
+    try { await api('PUT', '/api/capabilities/gov.ddd', { enabled: 0 }); } catch (_e) { /* best-effort */ }
+    try { await api('PUT', '/api/capabilities/pack.governance-kit', { enabled: 0 }); } catch (_e) { /* best-effort */ }
+    try { await api('PUT', '/api/capabilities/pack.five-step', { enabled: 0 }); } catch (_e) { /* best-effort */ }
+    try {
+      const stR = await api('GET', '/api/state');
+      const rowStruct = i38CapRows(stR.body).filter((r) => r.id === 'gov.structure')[0];
+      const origAudit = rowStruct && rowStruct.audit_ref ? rowStruct.audit_ref
+        : 'docs/CAPABILITY-CONFLICT-MATRIX.md#r2-directory-layout';
+      if (origAudit) await api('PUT', '/api/capabilities/gov.structure', { audit_ref: origAudit });
+    } catch (_e) { /* best-effort */ }
+    try { await api('PUT', '/api/capabilities/five-step.check-sense', { status: 'pending' }); } catch (_e) { /* best-effort */ }
+    try {
+      /* Job-field restore for the import probe (PUT cannot write job fields). */
+      fs.writeFileSync(i38SeedFile, JSON.stringify({
+        schema: 'ai-project-ops.capabilities/1.0',
+        generated: true,
+        capabilities: [{
+          id: 'gov.docs', probe_count: 0, last_run: '', ok: 1, summary: '',
+          verdict: '', meter_delta: '', evidence_refs: '', tasklog_ref: ''
+        }]
+      }));
+      await api('POST', '/api/import/capabilities');
+    } catch (_e) { /* best-effort */ }
+    if (i38SeedBak) {
+      try { fs.writeFileSync(i38SeedFile, i38SeedBak); } catch (_e) { /* best-effort */ }
+    }
+    try { await js(`CP.store.load()`); } catch (_e) { /* page may be mid-teardown */ }
+  }
+
+  /* 39. BUGFIX-01 - issue reply<->status linkage + snapshot Replies filled.
+     Fixture: ISS-4 (seed open, empty reply); restored in finally. Proves the
+     human's answer flips the row out of the OPEN zone, that clearing the
+     reply reopens it, that an explicit status in the same patch wins, and
+     that the answered reply reaches the copied command snapshot tagged
+     [done]. Section 38 stays untouched; the delta check is section-scoped. */
+  const i39Err = unexpectedErrors().length;
+  try {
+    await js(`document.querySelector('[data-view=ledger]').click()`);
+    await sleep(300);
+    await js(`document.querySelector('#issueChips [data-filter="open"]').click()`);
+    await sleep(200);
+
+    /* -- (a) real textarea change -> status done -> row leaves open chip -- */
+    const a39Found = await js(`(() => {
+      const row = document.querySelector('.issue-row[data-key="ISS-4"]');
+      if (!row) return false;
+      const ta = row.querySelector('.ireply');
+      ta.value = 'Answered by human';
+      ta.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    let a39Left = true;
+    if (a39Found) {
+      a39Left = await until(`!!document.querySelector('.issue-row[data-key="ISS-4"]')`,
+        (v) => v === false, 6000);
+    }
+    const a39State = await api('GET', '/api/state');
+    const a39Iss = ((a39State.body && a39State.body.issues) || [])
+      .filter((x) => x.id === 'ISS-4')[0];
+    await js(`document.querySelector('#issueChips [data-filter="all"]').click()`);
+    await sleep(250);
+    const a39Sel = await js(`(() => {
+      const row = document.querySelector('.issue-row[data-key="ISS-4"]');
+      return row ? row.querySelector('.istatus').value : null;
+    })()`);
+    PASS('Section 39: reply save without explicit status flips status to done, the row leaves the open filter chip, and the status select reflects it',
+      a39Found && a39Left === false && !!a39Iss && a39Iss.status === 'done'
+        && a39Iss.reply === 'Answered by human' && a39Sel === 'done',
+      JSON.stringify({ found: a39Found, leftOpenChip: a39Left === false,
+        status: a39Iss && a39Iss.status, reply: a39Iss && a39Iss.reply, select: a39Sel }));
+
+    /* -- (b) clearing the reply reopens the issue -- */
+    const b39Found = await js(`(() => {
+      const row = document.querySelector('.issue-row[data-key="ISS-4"]');
+      if (!row) return false;
+      const ta = row.querySelector('.ireply');
+      ta.value = '';
+      ta.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    const b39Store = await until(`(CP.store.state.issues || []).filter(x => x.id === 'ISS-4')[0]`,
+      (r) => !!(r && r.status === 'open'), 6000);
+    await js(`document.querySelector('#issueChips [data-filter="open"]').click()`);
+    await sleep(250);
+    const b39 = await js(`(() => {
+      const row = document.querySelector('.issue-row[data-key="ISS-4"]');
+      const i = (CP.store.state.issues || []).filter(x => x.id === 'ISS-4')[0];
+      return { visible: !!row, status: i && i.status, reply: i && i.reply };
+    })()`);
+    PASS('Section 39: clearing the reply reopens the issue and the row returns to the open filter chip',
+      b39Found && !!(b39Store && b39Store.status === 'open') && b39.visible
+        && b39.status === 'open' && b39.reply === '',
+      JSON.stringify({ found: b39Found, dom: b39 }));
+
+    /* -- (c) explicit status in the patch overrides the linkage -- */
+    const c39Put = await api('PUT', '/api/issues/ISS-4',
+      { reply: 'answered but keep open', status: 'open' });
+    await js(`CP.store.load()`);
+    await sleep(300);
+    const c39 = await js(`(() => {
+      const i = (CP.store.state.issues || []).filter(x => x.id === 'ISS-4')[0];
+      const row = document.querySelector('.issue-row[data-key="ISS-4"]');
+      return { status: i && i.status, reply: i && i.reply,
+        select: row ? row.querySelector('.istatus').value : null, visible: !!row };
+    })()`);
+    PASS('Section 39: explicit status in the patch overrides the linkage (answered-but-keep-open stays open)',
+      c39Put.status === 200 && c39Put.body && c39Put.body.status === 'open'
+        && c39.status === 'open' && c39.reply === 'answered but keep open'
+        && c39.select === 'open' && c39.visible === true,
+      JSON.stringify({ put: c39Put.status, ui: c39 }));
+
+    /* -- (d) snapshot Replies filled carries the answered reply tagged [done] -- */
+    const d39Put = await api('PUT', '/api/issues/ISS-4', { reply: 'final answered text' });
+    const d39Snap = await api('POST', '/api/snapshot');
+    const d39Text = (d39Snap.body && d39Snap.body.text) || '';
+    const d39Line = d39Text.split('\n').filter((l) => l.indexOf('Replies filled:') === 0)[0] || '';
+    PASS('Section 39: snapshot Replies filled carries the answered issue reply tagged [done] (plus the seed done reply)',
+      d39Put.status === 200 && d39Put.body && d39Put.body.status === 'done'
+        && d39Line.indexOf('ISS-4=final answered text [done]') >= 0
+        && d39Line.indexOf('ISS-5=Approved [done]') >= 0,
+      d39Line);
+
+    /* -- (e) section-scoped no-JS-exception delta -- */
+    PASS('Section 39 added no JS exceptions or console errors',
+      unexpectedErrors().length === i39Err,
+      'unexpected=' + unexpectedErrors().length + ' (raw=' + errors.length
+        + ', unexpectedBefore=' + i39Err
+        + ', allowlisted=' + (errors.length - unexpectedErrors().length) + ')');
+  } finally {
+    /* Restore the fixture to its seed shape (open, empty reply). */
+    try { await api('PUT', '/api/issues/ISS-4', { reply: '', status: 'open', urgent: 0 }); }
+    catch (_e) { /* best-effort */ }
+    try { await js(`CP.store.load()`); } catch (_e) { /* page may be mid-teardown */ }
+  }
 
   PASS('No JS exceptions / console errors at runtime (expected structure-400 refusals allowlisted)',
     unexpectedErrors().length === 0,

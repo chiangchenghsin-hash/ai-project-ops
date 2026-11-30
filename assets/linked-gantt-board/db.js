@@ -13,7 +13,8 @@
  * READ-ONLY demo mode serving seeded in-memory state (no disk writes). In that
  * mode state.degraded = true and state.degraded_reason carries the failure text;
  * write endpoints return a readOnly marker instead of persisting.
- * VERSION: 2.8.1 - I-035 R35 fix addendum: approval pass derives from acks
+ * VERSION: 2.6.0 - I-041 R39: capabilities registry (add-on packs + sub-items + check-item template rows; import-merge field ownership; derived capabilities.json / capabilities-active.md exports)
+ * 2.8.1 - I-035 R35 fix addendum: approval pass derives from acks
  * OUTCOMES (pass rate over decided asks: n = state IN ('IN_PROGRESS','DONE'),
  * m = state <> 'ACK' - the signed mockup's pass-rate semantics; the
  * pre-dispatch lock had named the wrong source table). 2.8.0 - I-035 R35: GET /api/stats - pure ops-stats derivation
@@ -96,6 +97,11 @@ try {
 
 const fs = require('fs');
 const path = require('path');
+/* I-041 R39: pure capabilities core (validation, state, merge, exports). */
+const {
+  validateCapPatch, deriveCapState, mergeProbeIntoRows, conflictFlags,
+  asciiJson, buildExportPayload, buildActiveMd,
+} = require('./caps-core');
 
 const DATA = path.join(__dirname, 'data');
 const BACKUPS = path.join(DATA, 'backups');
@@ -207,6 +213,22 @@ CREATE INDEX IF NOT EXISTS idx_desk_events_unit_ts ON desk_events(unit, ts);
 CREATE TABLE IF NOT EXISTS wbs_templates (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, provenance TEXT NOT NULL,
   kind TEXT NOT NULL DEFAULT 'saved', payload TEXT NOT NULL, created TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS capabilities (
+  id TEXT PRIMARY KEY, parent_id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL,
+  name_native TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL,
+  what TEXT NOT NULL DEFAULT '', why TEXT NOT NULL DEFAULT '',
+  source_path TEXT NOT NULL DEFAULT '', provenance TEXT NOT NULL DEFAULT '',
+  prereq TEXT NOT NULL DEFAULT '', usage TEXT NOT NULL DEFAULT '',
+  strength TEXT NOT NULL DEFAULT 'advisory', enabled INTEGER NOT NULL DEFAULT 0,
+  disp TEXT NOT NULL DEFAULT 'bench', notes TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '',
+  probe_count INTEGER NOT NULL DEFAULT 0, last_run TEXT NOT NULL DEFAULT '',
+  ok INTEGER NOT NULL DEFAULT 1, summary TEXT NOT NULL DEFAULT '',
+  verdict TEXT NOT NULL DEFAULT '', meter_delta TEXT NOT NULL DEFAULT '',
+  evidence_refs TEXT NOT NULL DEFAULT '', tasklog_ref TEXT NOT NULL DEFAULT '',
+  conflicts TEXT NOT NULL DEFAULT '[]', audit_ref TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0
 );
 `);
   /* R20: a database created before the relationship layer lacks the new
@@ -334,8 +356,11 @@ function totalsFrom(rounds) {
 
 function importHandoff(name) {
   if (DEGRADED) return readOnly({ name, rows: 0 });
-  const allowed = ['rounds', 'notifications', 'status', 'module-notes', 'module-deps'];
+  const allowed = ['rounds', 'notifications', 'status', 'module-notes', 'module-deps', 'capabilities'];
   if (!allowed.includes(name)) throw new Error('unknown handoff: ' + name);
+  /* I-041 R39: the capabilities merge door (absence-safe: missing seed file
+     is an empty import, never a boot/import failure). */
+  if (name === 'capabilities') return importCapabilities();
   const file = path.join(DATA, name + '.json');
   const raw = fs.readFileSync(file, 'utf8');
   const data = JSON.parse(raw);
@@ -440,6 +465,9 @@ function state() {
     const ps = effectiveMeta(m.meta);
     m.plan_state = ps.state; m.plan_fix_command = ps.fix_command;
     m.now = iso(new Date());
+    /* I-041 R39: additive capabilities field - buildMemory precedent, derive
+       from the seed file (absence-safe), degraded marker rides the payload. */
+    m.capabilities = listCapabilities();
     return m;
   }
   const tasks = db.prepare('SELECT * FROM tasks ORDER BY sort').all();
@@ -455,6 +483,8 @@ function state() {
   return {
     tasks, columns, rounds, issues, notifications, jobs, acks, deps: readDeps(),
     task_deps: listTaskDeps(), meta,
+    /* I-041 R39: additive field - the enriched capabilities registry. */
+    capabilities: listCapabilities(),
     plan_state: ps.state, plan_fix_command: ps.fix_command,
     totals: totalsFrom(rounds), demo: DEMO, DEMO, degraded: false, degraded_reason: '',
     /* R19 D4: the service reports where its data lives. A verifier that builds
@@ -719,10 +749,18 @@ function updateIssue(id, patch) {
   if (patch && patch.status !== undefined && patch.status !== null) assertIn(patch.status, ISSUE_STATUS_VOCAB, 'status');
   if (patch && patch.reply !== undefined && patch.reply !== null) capText(patch.reply, CAP_REPLY, 'reply');
   if (patch && patch.enddate !== undefined && patch.enddate !== null) capText(patch.enddate, CAP_ENDDATE, 'enddate');
+  /* BUGFIX-01: reply<->status linkage. A patch that supplies reply but NO
+     explicit status derives status from the reply: non-empty -> done (the
+     human answered, so the row leaves the OPEN zone), emptied -> open. An
+     explicit status in the same patch always wins (answered-but-keep-open). */
+  let status;
+  if (patch && patch.status !== undefined && patch.status !== null) status = patch.status;
+  else if (patch && patch.reply !== undefined && patch.reply !== null) status = String(patch.reply).trim() ? 'done' : 'open';
+  else status = cur.status;
   db.prepare('UPDATE issues SET reply=?,enddate=?,urgent=?,status=? WHERE id=?').run(
     patch.reply ?? cur.reply, patch.enddate ?? cur.enddate,
     patch.urgent === undefined ? cur.urgent : (patch.urgent ? 1 : 0),
-    patch.status ?? cur.status, id,
+    status, id,
   );
   return db.prepare('SELECT * FROM issues WHERE id=?').get(id);
 }
@@ -741,6 +779,15 @@ function upsertIssue(row) {
   if (!id) throw new Error('issue id required');
   const cur = db.prepare('SELECT * FROM issues WHERE id=?').get(id);
   const pick = (k, dflt) => (r[k] !== undefined && r[k] !== null ? r[k] : (cur ? cur[k] : dflt));
+  /* BUGFIX-01: same reply<->status linkage as updateIssue - a supplied reply
+     with NO explicit status derives status (non-empty -> done, emptied ->
+     open); an explicit status always wins (issue.js always sends one, so the
+     CLI mirror's behavior is unchanged). */
+  let status = String(pick('status', 'open'));
+  if ((r.status === undefined || r.status === null)
+      && r.reply !== undefined && r.reply !== null) {
+    status = String(r.reply).trim() ? 'done' : 'open';
+  }
   const rec = [
     String(pick('source', 'ai-session')),
     String(pick('title', '')),
@@ -748,7 +795,7 @@ function upsertIssue(row) {
     String(pick('reply', '')),
     String(pick('enddate', '')),
     pick('urgent', 0) ? 1 : 0,
-    String(pick('status', 'open')),
+    status,
     String(pick('opened', '')),
     String(pick('updated', '')),
   ];
@@ -1359,17 +1406,22 @@ function makeFreshIds(plan) {
   return { freshM, freshW };
 }
 
-/** Temp file + rename: readers never observe a half-written plan. */
-function writePlanAtomic(plan) {
-  const text = JSON.stringify(plan, null, 2) + '\n';
-  const tmp = PLAN_FILE + '.tmp-' + process.pid + '-' + Date.now().toString(36);
+/** Temp file + rename: readers never observe a half-written file. The one
+ *  generic atomic-write primitive (plan, capabilities.json, active.md). */
+function writeFileAtomic(file, text) {
+  const tmp = file + '.tmp-' + process.pid + '-' + Date.now().toString(36);
   try {
     fs.writeFileSync(tmp, text, 'utf8');
-    fs.renameSync(tmp, PLAN_FILE);
+    fs.renameSync(tmp, file);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_e) { /* already gone */ }
     throw e;
   }
+}
+
+/** Temp file + rename: readers never observe a half-written plan. */
+function writePlanAtomic(plan) {
+  writeFileAtomic(PLAN_FILE, JSON.stringify(plan, null, 2) + '\n');
 }
 
 /**
@@ -2714,7 +2766,15 @@ function snapshot() {
   const soon = dateOnly(2);
   const overdue = open.filter((x) => x.enddate && x.enddate < today);
   const urgent = open.filter((x) => x.urgent);
-  const replies = open.filter((x) => x.reply.trim()).map((x) => `${x.id}=${x.reply.trim().slice(0, 30)}`);
+  /* BUGFIX-01: every filled reply travels into the copied snapshot, tagged
+     with its status, so an answered+done issue's answer still reaches the AI.
+     Cap at 5 entries + a count note to keep the pasted line lean. */
+  const filled = s.issues.filter((x) => x.reply && x.reply.trim());
+  const shown = filled.slice(0, 5).map((x) =>
+    `${x.id}=${x.reply.trim().slice(0, 30)} [${x.status === 'done' ? 'done' : 'open'}]`);
+  const replies = shown.length
+    ? shown.join('; ') + (filled.length > 5 ? ` (+${filled.length - 5} more)` : '')
+    : 'none';
   const last = s.rounds[s.rounds.length - 1];
   const stamp = iso(new Date()).replace('T', ' ');
   const billedM = (s.totals.billed / 1e6).toFixed(1) + 'M';
@@ -2723,7 +2783,7 @@ function snapshot() {
     `Next command: ${s.meta.next_command || '(empty)'}`,
     `Todos ${s.tasks.filter((t) => t.status === 'done').length}/${s.tasks.length} | overdue: ${overdue.length ? overdue.map((x) => x.id).join(',') : 'none'}`,
     `Issues open ${open.length}/${s.issues.length} | overdue ${overdue.length} | urgent ${urgent.length} | due<=48h ${open.filter((x) => x.enddate && x.enddate <= soon && x.enddate >= today).length} | done ${done.length}`,
-    `Replies filled: ${replies.length ? replies.join('; ') : 'none'}`,
+    `Replies filled: ${replies}`,
     `Total spend (measured): billed ${billedM} tokens / $${Number(s.totals.cost).toFixed(2)} (meter, read-only)`,
     `Latest round: ${last ? `${last.id} ${last.name} [${last.start} -> ${last.end}]` : 'none'}`,
   ];
@@ -2738,11 +2798,238 @@ function degradedInfo() {
   return { degraded: DEGRADED, reason: DEGRADED_REASON, demo: DEMO };
 }
 
+/* ---- I-041 R39: capabilities add-on registry (WP1 server layer) --------
+ * Two optional add-on packs (skill pack + five-step check template) as
+ * two-level rows (pack -> sub-items) with on-demand enablement. SQLite is the
+ * single source of truth; data/capabilities.json is BOTH the WP2 seed and the
+ * derived export (import-before-export: job-owned probe facts on disk are
+ * absorbed before any export overwrites the file). Field ownership lives in
+ * caps-core.js: human fields PUT-only, job fields import-merge, shared status
+ * on check-item rows only. ADD-ON RULE: absent seed file / empty registry /
+ * all-disabled registry behave exactly like today - seed skips with one log
+ * line, exports render "No add-on capabilities enabled.", nothing here
+ * asserts a pack is present.
+ * ------------------------------------------------------------------------ */
+const CAPS_SEED = path.join(DATA, 'capabilities.json');
+const CAPS_ACTIVE_MD = path.join(DATA, 'capabilities-active.md');
+/* Human-owned columns the PUT door may ever write (mirror caps-core
+   whitelist; defense in depth against a future whitelist drift). */
+const CAPS_UPDATE_COLS = ['name', 'name_native', 'what', 'why', 'source_path',
+  'provenance', 'prereq', 'usage', 'strength', 'enabled', 'disp', 'notes',
+  'status', 'conflicts', 'audit_ref'];
+
+/** Read data/capabilities.json -> row array. Missing or unparseable file is
+ *  an empty list, never a throw (ADD-ON RULE absence-safety). */
+function readCapabilitiesFile() {
+  if (!fs.existsSync(CAPS_SEED)) return [];
+  try {
+    const data = JSON.parse(fs.readFileSync(CAPS_SEED, 'utf8'));
+    if (Array.isArray(data)) return data;
+    return data && Array.isArray(data.capabilities) ? data.capabilities : [];
+  } catch (_e) { return []; }
+}
+
+/** Tree order: packs (parent_id='') first by their own sort; each pack's
+ *  children group right after it (parent sort, then child sort); id is the
+ *  final tie-break; orphans (missing parent) sort last. The sort column
+ *  controls within every group. */
+function orderCapabilities(rows) {
+  const byId = new Map();
+  rows.forEach((r) => byId.set(String(r.id), r));
+  const keyOf = (r) => {
+    if (String(r.parent_id || '') === '') return Number(r.sort) || 0;
+    const parent = byId.get(String(r.parent_id));
+    return parent ? (Number(parent.sort) || 0) : 2147483647;
+  };
+  return rows.slice().sort((a, b) => {
+    const ka = keyOf(a);
+    const kb = keyOf(b);
+    if (ka !== kb) return ka - kb;
+    const pa = String(a.parent_id || '') === '' ? 0 : 1;
+    const pb = String(b.parent_id || '') === '' ? 0 : 1;
+    if (pa !== pb) return pa - pb;
+    const sa = Number(a.sort) || 0;
+    const sb = Number(b.sort) || 0;
+    if (sa !== sb) return sa - sb;
+    const ia = String(a.id);
+    const ib = String(b.id);
+    return ia < ib ? -1 : ia > ib ? 1 : 0;
+  });
+}
+
+/** Row + the four derived fields: state, conflict_flags, unaudited, evidence
+ *  (TASK-LOG PDCA entry ids naming the row id - same mentionsNode derivation
+ *  as enrichIssues/taskAudit; unreadable ledger -> []). */
+function enrichCapabilityRows(rows) {
+  const byId = new Map();
+  rows.forEach((r) => byId.set(String(r.id), r));
+  const log = readPdcaEntries();
+  return rows.map((r) => Object.assign({}, r, {
+    state: deriveCapState(r),
+    conflict_flags: conflictFlags(r, byId),
+    unaudited: String(r.audit_ref || '') === '' ? 1 : 0,
+    evidence: log.entries.filter((e) => mentionsNode(e.text, String(r.id))).map((e) => e.id),
+  }));
+}
+
+/** Boot seed: fill an EMPTY registry from data/capabilities.json (WP2's
+ *  seed file). Absent file -> exactly one console log line, no throw; a
+ *  non-empty registry is never touched. */
+function seedCapabilities() {
+  if (DEGRADED) return;
+  if (db.prepare('SELECT COUNT(*) AS n FROM capabilities').get().n !== 0) return;
+  if (!fs.existsSync(CAPS_SEED)) {
+    console.log('capabilities: seed file data/capabilities.json absent; registry left empty');
+    return;
+  }
+  const list = readCapabilitiesFile();
+  if (!list.length) return;
+  const ins = db.prepare(`INSERT INTO capabilities
+    (id,parent_id,name,name_native,kind,what,why,source_path,provenance,prereq,usage,
+     strength,enabled,disp,notes,status,probe_count,last_run,ok,summary,verdict,
+     meter_delta,evidence_refs,tasklog_ref,conflicts,audit_ref,sort)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  list.forEach((r, i) => {
+    const id = r && r.id ? String(r.id) : '';
+    if (!id) return;
+    const conflicts = Array.isArray(r.conflicts) ? JSON.stringify(r.conflicts)
+      : (typeof r.conflicts === 'string' && r.conflicts ? r.conflicts : '[]');
+    ins.run(
+      id, String(r.parent_id || ''), String(r.name || ''),
+      String(r.name_native || ''), String(r.kind || ''),
+      String(r.what || ''), String(r.why || ''),
+      String(r.source_path || ''), String(r.provenance || ''),
+      String(r.prereq || ''), String(r.usage || ''),
+      String(r.strength || 'advisory'), Number(r.enabled) ? 1 : 0,
+      String(r.disp || 'bench'), String(r.notes || ''), String(r.status || ''),
+      Number(r.probe_count) || 0, String(r.last_run || ''),
+      Number(r.ok) === 0 ? 0 : 1, String(r.summary || ''),
+      String(r.verdict || ''), String(r.meter_delta || ''),
+      String(r.evidence_refs || ''), String(r.tasklog_ref || ''), conflicts,
+      String(r.audit_ref || ''),
+      r.sort === undefined || r.sort === null || r.sort === '' ? i : Number(r.sort) || 0,
+    );
+  });
+}
+
+/** GET /api/state capabilities: ordered rows + derived fields. Degraded mode
+ *  follows the buildMemory precedent - read the seed file, derive, carry
+ *  degraded:true in the payload. */
+function listCapabilities() {
+  if (DEGRADED) {
+    return { degraded: true, rows: enrichCapabilityRows(orderCapabilities(readCapabilitiesFile())) };
+  }
+  const rows = db.prepare('SELECT * FROM capabilities').all();
+  return enrichCapabilityRows(orderCapabilities(rows));
+}
+
+/** Persist the job-owned fields of a merge result (partial-safe: the merged
+ *  row already carries the untouched job values). Shared status rides only
+ *  check-item rows - the same rule mergeProbeIntoRows applied in memory. */
+function persistMergedCapabilities(rows, merged) {
+  const byId = new Map();
+  rows.forEach((r) => byId.set(String(r.id), r));
+  merged.forEach((mid) => {
+    const r = byId.get(mid);
+    if (!r) return;
+    const isCheck = String(r.kind || '') === 'check-item';
+    const sql = 'UPDATE capabilities SET probe_count=?, last_run=?, ok=?, summary=?,'
+      + ' verdict=?, meter_delta=?, evidence_refs=?, tasklog_ref=?'
+      + (isCheck ? ', status=?' : '') + ' WHERE id=?';
+    const args = [
+      Number(r.probe_count) || 0, String(r.last_run || ''),
+      Number(r.ok) === 0 ? 0 : 1, String(r.summary || ''),
+      String(r.verdict || ''), String(r.meter_delta || ''),
+      String(r.evidence_refs || ''), String(r.tasklog_ref || ''),
+    ];
+    if (isCheck) args.push(String(r.status || ''));
+    args.push(mid);
+    db.prepare(sql).run(...args);
+  });
+}
+
+/** Import-before-export: absorb the on-disk job-owned probe facts into SQLite
+ *  first (a human PUT must never silently discard a job's facts), then write
+ *  both ASCII exports through tmp+rename. Unreadable seed file skips the
+ *  absorb and still exports; an empty registry exports the absence-safe
+ *  documents (never a throw). */
+function syncCapabilityFiles() {
+  if (DEGRADED) return;
+  if (fs.existsSync(CAPS_SEED)) {
+    try {
+      /* JOB_FIELDS only. The shared status field is deliberately NOT
+         absorbed here: right after a PUT the on-disk file is the STALE
+         export, and merging its status back clobbers the fresh value inside
+         the same request (stale-export clobber, caught by WP2 battery
+         item 10). File-side status flows through the explicit import door
+         (importCapabilities, Rule B) only. */
+      const list = readCapabilitiesFile().map((e) => {
+        if (!e || typeof e !== 'object' || e.status === undefined) return e;
+        const rest = Object.assign({}, e);
+        delete rest.status;
+        return rest;
+      });
+      if (list.length) {
+        const current = db.prepare('SELECT * FROM capabilities').all();
+        const { rows, merged } = mergeProbeIntoRows(current, list);
+        if (merged.length) persistMergedCapabilities(rows, merged);
+      }
+    } catch (_e) { /* unreadable file: skip absorb; the export still runs */ }
+  }
+  const rows = db.prepare('SELECT * FROM capabilities').all();
+  const nowIso = iso(new Date());
+  writeFileAtomic(CAPS_SEED, asciiJson(buildExportPayload(orderCapabilities(rows), nowIso)));
+  writeFileAtomic(CAPS_ACTIVE_MD, buildActiveMd(orderCapabilities(rows), nowIso));
+}
+
+/** PUT /api/capabilities/:id - the human edit door. Lookup first (400-style
+ *  'capability not found'), validate through the caps-core whitelist, UPDATE
+ *  only whitelisted fields, re-sync the exports, return the enriched row. */
+function updateCapability(id, patch) {
+  if (DEGRADED) return readOnly({ id });
+  const cur = db.prepare('SELECT * FROM capabilities WHERE id=?').get(id);
+  if (!cur) throw new Error('capability not found');
+  const fields = validateCapPatch(patch);
+  const keys = Object.keys(fields).filter((k) => CAPS_UPDATE_COLS.indexOf(k) >= 0);
+  if (keys.length) {
+    db.prepare('UPDATE capabilities SET ' + keys.map((k) => k + '=?').join(', ') + ' WHERE id=?')
+      .run(...keys.map((k) => (k === 'conflicts' && Array.isArray(fields[k])
+        ? JSON.stringify(fields[k]) : fields[k])), id);
+  }
+  syncCapabilityFiles();
+  const rows = enrichCapabilityRows(orderCapabilities(
+    db.prepare('SELECT * FROM capabilities').all()));
+  return rows.find((r) => String(r.id) === String(id));
+}
+
+/** POST /api/import/capabilities (via the generic import route): merge the
+ *  on-disk job-owned probe facts into the registry, re-sync the exports and
+ *  log one desk_events row per merged id (unit 'job', kind 'import' - the
+ *  status-import precedent). Missing seed file -> empty merge, no throw. */
+function importCapabilities() {
+  if (DEGRADED) return readOnly({ name: 'capabilities', rows: 0 });
+  const list = fs.existsSync(CAPS_SEED) ? readCapabilitiesFile() : [];
+  const current = db.prepare('SELECT * FROM capabilities').all();
+  const stats = mergeProbeIntoRows(current, list);
+  /* syncCapabilityFiles absorbs the same file (idempotent) and writes the
+     exports - the single persist path shared with updateCapability. */
+  syncCapabilityFiles();
+  stats.merged.forEach((mid) => logDeskEvent('job', 'import', 'capability ' + mid + ' probe merged'));
+  return {
+    name: 'capabilities',
+    rows: listCapabilities(),
+    merged: stats.merged,
+    skipped: stats.skipped,
+    ignored: stats.ignored,
+  };
+}
+
 if (!DEGRADED) {
   seed();
   importAll();
   seedPolicy();
   seedTemplates();
+  seedCapabilities();
 } else {
   MEM = buildMemory();
 }
@@ -2757,5 +3044,6 @@ module.exports = {
   listTaskDeps, setTaskDep, deleteTaskDep, snapshotBaseline,
   listApprovals, listOwnerScopes,
   listEvents, createEvent, taskAudit,
+  listCapabilities, updateCapability, importCapabilities,
   DEMO, DEGRADED, DEGRADED_REASON,
 };

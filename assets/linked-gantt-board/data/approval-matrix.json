@@ -63,6 +63,15 @@
       "requires_reason": 0,
       "endpoint": "DELETE /api/columns/:id",
       "enforced": 1
+    },
+    {
+      "id": "a8",
+      "action": "enable a capability add-on without a recorded verdict or conflict clearance",
+      "actor": "human",
+      "gate": "soft warning chip",
+      "requires_reason": 0,
+      "endpoint": "n/a (spec only)",
+      "enforced": 0
     }
   ]
 }
