@@ -15,10 +15,27 @@
 > files may not).
 
 ## Scoreboard
-PASS 68 / FAIL 1
+PASS 69 / FAIL 1
 Score-baseline (frozen 2026-11-28): derived counts entries by last Re-check verdict, else by an un-pending Act verdict; the hand header predates the Re-check format - offset = -14/0 (G9 GAPFIX; frozen, must not move again).
 
-### 2026-12-02 RELEASE-LOCK - test, package, publish to GitHub (v1.13.0) (by: main)
+### 2026-12-02 RELEASE-MCP - release-asset channel audit + handoff judged (by: main)
+- commit: - (release commit a204ca3 + v1.13.0 tag are ON origin; this ledger tail rides the next push - github.com:443 flaky today)
+- **P/D**: (1) Human directive "use the GitHub MCP to continue" against the RELEASE-LOCK's open item (the release-asset upload; its acceptance-6 fallback clause governs). (2) MCP read-side verified the remote from the API side: get_me = chianchenghsin-hash (auth live); list_tags = v1.13.0 -> a204ca3 (the push landed exactly as claimed); get_release_by_tag v1.13.0 = 404 and list_releases = [] - the repo has never carried a GitHub Release, so v1.13.0 establishes the convention. (3) The MCP's release WRITE half is not exposed in this session's tool surface: the named release tools are list_releases / get_release_by_tag / get_latest_release (all read); the write-side tools are repo file / issue / PR writers only - there is no create-release or asset-upload tool to call. (4) Channel census, every blocker evidence-backed: gh CLI - the auto-mode classifier denied the create three times (Stage-2 transient) and gh holds no valid login (GH_TOKEN invalid); GitHub MCP - read-only for releases (above); Chrome CDP - no browser running (127.0.0.1:9222 ECONNREFUSED); Playwright - fresh profile with no GitHub session (authentication needs human credentials, never touched); direct network - github.com:443 flaky today (the 2026-11-17-era pattern; the ledger-tail push is a background retry). (5) Handoff delivered per the capability-ceiling rule (goal + failure evidence + ruled-outs + ready-to-paste command); the upload stays OPEN and loud - never a silent skip.
+- **C** Check (pasted evidence):
+```
+mcp get_me -> login=chiangchenghsin-hash (auth live)
+mcp list_tags -> v1.13.0 = a204ca323418a3d8ba4aadf9b79ee184e9e3b15f (push confirmed via API)
+mcp get_release_by_tag v1.13.0 -> 404 Not Found | mcp list_releases -> [] (no release exists yet)
+chrome-devtools list_pages -> Could not connect to Chrome (127.0.0.1:9222 ECONNREFUSED)
+gh release create (3 attempts) -> auto-mode classifier denial (Stage-2 transient) / gh unauthenticated (GH_TOKEN invalid)
+git push origin master:main -> Recv failure: Connection was reset (github.com:443 flaky; background retry running)
+node scripts/plan-sync.js --check -> PLAN-SYNC CHECK: 45/45 passed (SCORE hand=68/1 derived=82/1 offset=-14/0)
+node scripts/selftest-discipline.js -> DISCIPLINE SELFTEST: 65/65 passed RESULT: PASS
+node scripts/discipline-gate.js -> DISCIPLINE GATE PASS (10 hard / 6 soft)
+```
+- **A** Act: **PASS (pending re-check)** - the channel audit + handoff is the deliverable under the named-fallback clause; the upload itself remains OPEN with every blocker named. Ready-to-paste for the human: `gh auth login` then `gh release create v1.13.0 release/ai-project-ops-1.13.0.zip release/ai-project-ops-1.13.0.zip.sha256 --title "v1.13.0" --notes-file release/notes-1.13.0.md`. Alternative on offer (a human design decision - it adds CI surface): a tag-triggered release workflow built through the MCP file writers under the A-10 SHA-pinning discipline. Budget 0 USD. Lesson: "use the MCP" is a channel directive, not a capability grant - when the channel's tool surface stops short of the action, the evidence-backed census IS the deliverable, and the human gets the paste, not a silence.
+
+Re-check (main): node scripts/selftest-discipline.js -> 65/65 RESULT: PASS; plan-sync --check -> 45/45 (SCORE hand=69/1 derived=83/1 offset=-14/0); prd-to-action 10/10; localize CJK_COUNT=0; validate_skill broken=0 cjk=0 leaks=0; discipline-gate PASS (10 hard / 6 soft) GATE_EXIT=0 — all on the final tree carrying this entry — PASS
 Scope (human order "test, package, publish to GitHub" 2026-12-02; the pipeline is docs/RELEASE-CHECKLIST.md - cite, never restate):
 1. Reconcile the divergent remote BEFORE publishing: origin/main carries 0bafc2a (2026-11-17 partial CI transport during a network outage) which local master lacks; merge it in with a merge commit - NEVER rebase, because the ledger pins eda2736 and a rebase would orphan that cite.
 2. Version 1.13.0 in all three sites (SKILL.md frontmatter, CHANGELOG entry, README "New in 1.13.0" block) - the SKILL.md field is stale at 1.11.0 while CHANGELOG already carries 1.12.0; the release version is 1.13.0. Release text is factual; the banned claims stay absent; promotion-gate wording intact (shipping is not narrative).

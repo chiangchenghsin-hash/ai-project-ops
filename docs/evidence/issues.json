@@ -522,12 +522,12 @@
       "title": "New-stack prompt set + MCP-bridge prompts reviewed: wheel boundary fixed, v1.2 re-plan proposed (R-1..R-4 pending)",
       "source": "human",
       "detail": "",
-      "reply": "E3 landed 2026-11-28 (W22): context-gate.js v1.0.0 shadow probe on the Stop chain - measured total = last transcript usage block sum (gate-grade, fact-lock D1), L0/L1/L2 split ADVISORY-ONLY, 22.5% buffer UNVERIFIED-community never gated; per-run JSONs + last.json in docs/evidence/enhance/context-probe/; --statusline mode (null-safe, same-formula cross-check). I11 landed SHADOW (UNCERTAIN, never blocks; HARD flip only via E4 calibration per B-1). Selftest 57/57 (3 E3 cases). A4: 22 real runs over the live transcript, zero exits, archived. One mid-round leak fix (probe paths redacted to <HOME>/; validator leaks=0 after re-run). Next: W23 (E4 calibration) awaiting order.",
+      "reply": "Status 2026-12-02: R-1..R-4 all discharged - R-4 commit authorization landed 11-30 (eda2736+), v1.13.0 released (a204ca3 + tag pushed; asset upload OPEN pending gh auth - see ledger RELEASE/RELEASE-MCP entries). M1-M12 complete; enhancement line closed.",
       "enddate": "",
       "urgent": 0,
       "status": "open",
       "opened": "2026-11-28T02:43:34.230Z",
-      "updated": "2026-11-28T05:35:00.917Z"
+      "updated": "2026-12-02T07:44:47.709Z"
     },
     {
       "id": "I-045",
