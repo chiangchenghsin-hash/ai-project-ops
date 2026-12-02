@@ -1,0 +1,33 @@
+{
+  "schema": "ai-project-ops.context-probe/1.0",
+  "at": "2026-12-02T07:45:30.255Z",
+  "source": "stop-hook",
+  "session_id": "092f6097-41a8-4fa5-92bf-3fea6d7d93a8",
+  "hook": true,
+  "transcript": "<HOME>/.claude/projects/f--Papaer-ai-project-ops/092f6097-41a8-4fa5-92bf-3fea6d7d93a8.jsonl",
+  "transcript_exists": true,
+  "lines": 5887,
+  "measured": {
+    "input": 543,
+    "cache_read": 466304,
+    "cache_creation": 0,
+    "output": 869,
+    "total": 466847,
+    "formula": "input + cache_read + cache_creation"
+  },
+  "estimate": {
+    "grade": "ADVISORY-ONLY (never gated)",
+    "chars_per_token": 4,
+    "L0_bytes": 58310,
+    "L1_bytes": 20362575,
+    "L2_bytes": 42598,
+    "L0_tokens_est": 14578,
+    "L1_tokens_est": 5090644,
+    "L2_tokens_est": 10650
+  },
+  "advisory": {
+    "autocompact_buffer_estimate_pct": 22.5,
+    "grade": "UNVERIFIED-community (never gated; E4 measures it)"
+  },
+  "verdict": "SHADOW"
+}
