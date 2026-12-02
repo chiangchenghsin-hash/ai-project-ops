@@ -15,7 +15,7 @@
 > files may not).
 
 ## Scoreboard
-PASS 67 / FAIL 1
+PASS 68 / FAIL 1
 Score-baseline (frozen 2026-11-28): derived counts entries by last Re-check verdict, else by an un-pending Act verdict; the hand header predates the Re-check format - offset = -14/0 (G9 GAPFIX; frozen, must not move again).
 
 ### 2026-12-02 RELEASE-LOCK - test, package, publish to GitHub (v1.13.0) (by: main)
@@ -35,6 +35,27 @@ Acceptance:
 6. main + v1.13.0 on origin; the release asset re-downloaded and sha256-matched (or the open human command with its cause).
 Red lines: the banned claims ("20-40% token savings", "30k agents") appear in NO published text; no secret value in any report or ledger; cc-switch red lines unchanged; the R4-COMMIT write-boundary scan discipline repeats on this release commit.
 Budget: 0 USD.
+
+### 2026-12-02 RELEASE - test, package, publish to GitHub (v1.13.0) judged (by: main)
+- commit: a204ca3 (release commit; v1.13.0 pushed; the ledger close rides commit 2)
+- **P/D**: (1) Reconciled the divergent remote first: origin/main carried 0bafc2a (2026-11-17 partial CI transport during a network outage) which local master lacked - merged via merge commit 8500498 (NEVER rebase: the ledger pins eda2736 and that sha survived); the one content delta (panel package.json 2.5.0 vs 2.6.0) resolved to the newer local 2.6.0. (2) Version 1.13.0 landed in three sites - SKILL.md was stale at 1.11.0 while CHANGELOG already carried 1.12.0, both corrected to the release version; CHANGELOG entry covers the shipped line; README carries the "New in 1.13.0" block. Banned-claim census: 3 hits in 2 files, ALL prohibition text (quality-loop.md's ban list, this ledger's red-line quote); zero claim assertions; the published narrative surface (CHANGELOG + release notes) has zero hits - the append-only ledger names its own bans, so the operative rule is no ASSERTION of the strings. (3) The release battery caught two real defects before shipping: (a) E15 regression - the panel's db.js structure validator rejected the attribution types (discovered_by / spawned_from) and ran them through the acyclic pass, breaking every structure write over the real stores (21 failing assertions: moves, templates, SOP, CRUD classes) - fixed to E15 semantics (additive types, excluded from the cycle pass); (b) the panel suite hardcoded the pre-E12 id world (7 milestones / 18 units, M8/W19 as next-free) - 8 assertions converted to id-agnostic pre-state diffs (the suite mutates the real stores by design and restores byte-identical; expectations must key on the diff, never on the plan's size). E2E then ran 253/253 on real Chrome. (4) Package: PACKAGE PASS (7 gates, 243 entries, no forbidden items); zip carries 1.13.0 in SKILL.md / CHANGELOG.md / README.md; sibling sha256 matches the archive (d3f5131cbea7...). (5) Published: release commit a204ca3 + annotated tag v1.13.0 pushed (main fast-forwarded 0bafc2a..a204ca3; ls-remote confirms both refs); the ONE open step is the GitHub release-asset upload - gh has no valid login (GH_TOKEN invalid) and the auth bridge plus gh auth status were twice blocked by a transient auto-mode classifier outage, so the paste-ready command is left open under the LOCK's named-fallback clause, never silently skipped.
+- **C** Check (pasted evidence):
+```
+merge 8500498: 0bafc2a in history; eda2736 intact; panel package.json 2.6.0
+banned-claim census: 3 hits / 2 files (quality-loop.md x2, TASK-LOG x1) = prohibition text; 0 claim assertions; CHANGELOG + release notes 0 hits
+node --test tests/ -> tests 53 pass 53 fail 0
+python scripts/validate_skill.py -> broken=0 (79 links / 94 md) cjk=0 leaks=0
+python scripts/localize_check.py -> CJK_COUNT=0 | py_compile PASS | node --check verify.js PASS
+node scripts/verify.js -> Result: 253/253 passed (real Chrome; db.js fix 21->8 failures; id-agnostic suite 8->0)
+python scripts/package.py --out release/ai-project-ops-1.13.0.zip -> PACKAGE PASS + .sha256 sibling
+zip spot-check: entries=243 SKILL version=1.13.0 CHANGELOG=1.13.0 README New-in present forbidden=none sha256 d3f5131cbea7... match
+key-pattern scan (staged diff): 0 hits
+git push origin master:main v1.13.0 -> 0bafc2a..a204ca3 master->main + [new tag] v1.13.0 (ls-remote: main=a204ca3, tag present)
+release-asset upload: OPEN - cause named below
+```
+- **A** Act: **PASS (pending re-check)** - the LOCK acceptance carries the named-fallback clause ("or the open human command with its cause") and every other line is green. Open item + cause: the GitHub release-asset upload and its re-download sha256 verify need an authenticated gh (GH_TOKEN is invalid; the credential bridge and gh auth status were blocked twice by a transient classifier outage). Paste-ready for the human, or authenticate and say continue and I finish the two steps: `gh auth login` then `gh release create v1.13.0 release/ai-project-ops-1.13.0.zip release/ai-project-ops-1.13.0.zip.sha256 --title "v1.13.0" --notes-file release/notes-1.13.0.md`. Budget 0 USD. Lesson: the release battery is not ceremony - it caught the E15 vocabulary regression that every round's own gates could not see (the panel layer had been red since the attribution edges landed); and a suite that mutates the real stores must assert on pre-state diffs, never on the plan's size.
+
+Re-check (main): node scripts/verify.js -> 253/253; node scripts/selftest-discipline.js -> 65/65 RESULT: PASS; plan-sync --check -> 45/45 (SCORE hand=68/1 derived=82/1 offset=-14/0); prd-to-action 10/10; localize CJK_COUNT=0; validate_skill broken=0 cjk=0 leaks=0; discipline-gate PASS (10 hard / 6 soft) GATE_EXIT=0 — all on the final tree carrying this entry — PASS
 
 ### 2026-12-02 12:48 I-046 - cc-switch MCP test red: bare-command spawn hardened to absolute path (tier S, by: main)
 - commit: - (machine config outside the repo; the fix lives in the cc-switch db + <HOME>/.claude.json, never in git)
