@@ -2754,10 +2754,13 @@ async function main() {
     const i31WObj = i31WFile.work_units.filter((w) => w.id === 'W3')[0];
     const i31MIds = i31WFile.milestones.map((m) => String(m.id));
     const i31WIds = i31WFile.work_units.map((w) => String(w.id));
-    const i31MStable = i31MIds.length === 7
-      && ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'].every((id) => i31MIds.indexOf(id) >= 0);
-    const i31WStable = i31WIds.length === 18
-      && Array.from({ length: 18 }, (_v, i) => 'W' + (i + 1)).every((id) => i31WIds.indexOf(id) >= 0);
+    /* "existing ids never change" = set equality against the backed-up
+       pre-state; the ambient plan size is not the test's business. */
+    const i31PreStable = JSON.parse(i31PlanBak);
+    const i31MStable = i31MIds.slice().sort().join(',')
+      === i31PreStable.milestones.map((m) => String(m.id)).sort().join(',');
+    const i31WStable = i31WIds.slice().sort().join(',')
+      === i31PreStable.work_units.map((w) => String(w.id)).sort().join(',');
     PASS('W move relocates W3 under M2: sub_lines membership and milestone_id stay consistent, existing ids never change',
       i31MoveW.ok && i31MoveW.has && i31MoveW.under === 'M2'
         && i31WSub1.indexOf('W3') < 0 && i31WSub2.join(',') === 'W4,W5,W6,W3'
@@ -2849,23 +2852,34 @@ async function main() {
       return true;
     })()`);
     await sleep(700);
+    /* The apply's ids are the panel's next-free ids: diff the post-apply
+       plan against the backed-up pre-state and assert the FRESH ids (the
+       ambient plan size is not the test's business). */
+    const i31PreApply = JSON.parse(i31PlanBak);
+    const i31PreM = new Set(i31PreApply.milestones.map((m) => String(m.id)));
+    const i31PreW = new Set(i31PreApply.work_units.map((w) => String(w.id)));
+    const i31PostApply = JSON.parse(fs.readFileSync(i31PlanFile, 'utf8'));
+    const i31FreshM = i31PostApply.milestones.map((m) => String(m.id)).filter((id) => !i31PreM.has(id));
+    const i31FreshW = i31PostApply.work_units.map((w) => String(w.id)).filter((id) => !i31PreW.has(id));
+    const i31Fm = i31FreshM[0] || '';
+    const i31Fw = i31FreshW[0] || '';
     const i31UiApply = await js(`(() => {
       const layer = document.getElementById('modalLayer');
-      const m8 = document.querySelector('.ms-goal-row[data-node="M8"]');
+      const mrow = document.querySelector('.ms-goal-row[data-node="${i31Fm}"]');
       const g1 = document.querySelector('.ms-goal-group[data-goal="G1"]');
       return {
         closed: !!layer && layer.classList.contains('hidden'),
-        m8: !!m8,
-        inG1: !!(g1 && g1.querySelector('.ms-goal-row[data-node="M8"]')),
-        w19: !!document.querySelector('.ms-goal-row[data-node="W19"]'),
-        m8Text: m8 ? m8.textContent.replace(/\\s+/g, ' ').trim() : ''
+        m8: !!mrow,
+        inG1: !!(g1 && g1.querySelector('.ms-goal-row[data-node="${i31Fm}"]')),
+        w19: !!document.querySelector('.ms-goal-row[data-node="${i31Fw}"]'),
+        m8Text: mrow ? mrow.textContent.replace(/\\s+/g, ' ').trim() : ''
       };
     })()`);
-    PASS('Modal save records the UI subtree; modal Apply instantiates M8/W19 under G1 with todo / 0 placeholders',
+    PASS('Modal save records the UI subtree; modal Apply instantiates the fresh M/W ids under G1 with todo / 0 placeholders',
       i31UiSaved.length === 1 && i31UiApply.closed && i31UiApply.m8 && i31UiApply.inG1
         && i31UiApply.w19 && i31UiApply.m8Text.indexOf('[todo]') >= 0
         && i31UiApply.m8Text.indexOf('$0') >= 0,
-      JSON.stringify({ saved: i31UiSaved.length, apply: i31UiApply }));
+      JSON.stringify({ saved: i31UiSaved.length, freshM: i31Fm, freshW: i31Fw, apply: i31UiApply }));
 
     /* Two more applies prove the id series continues and never collides. */
     const i31TplSavedId = i31Save.body && i31Save.body.id;
@@ -2874,26 +2888,23 @@ async function main() {
     const i31Apply3 = await api('PUT', '/api/plan/structure',
       { kind: 'apply-template', target: 'M7', template_id: i31TplSavedId });
     const i31FinalPlan = JSON.parse(fs.readFileSync(i31PlanFile, 'utf8'));
-    const i31NewM = i31FinalPlan.milestones.filter((m) => {
-      const n = Number(String(m.id).slice(1));
-      return /^M\d+$/.test(String(m.id)) && n >= 8 && n <= 13;
-    });
-    const i31NewW = i31FinalPlan.work_units.filter((w) => {
-      const n = Number(String(w.id).slice(1));
-      return /^W\d+$/.test(String(w.id)) && n >= 19;
-    });
+    const i31NewM = i31FinalPlan.milestones.map((m) => ({ id: String(m.id), status: m.status }))
+      .filter((m) => !i31PreM.has(m.id));
+    const i31NewW = i31FinalPlan.work_units.map((w) => ({ id: String(w.id), status: w.status, cost: w.cost, progress: w.progress }))
+      .filter((w) => !i31PreW.has(w.id));
     const i31AllIds = i31FinalPlan.milestones.map((m) => String(m.id))
       .concat(i31FinalPlan.work_units.map((w) => String(w.id)));
-    PASS('Further applies continue the series (M11+, W25+) with no id collisions; every new node is todo / 0',
+    const i31AddedM = (i31Apply2.body && i31Apply2.body.added_milestones || []).map(String);
+    PASS('Further applies continue the fresh id series with no collisions; every new node is todo / 0',
       i31Apply2.status === 200 && i31Apply3.status === 200
-        && JSON.stringify(i31Apply2.body && i31Apply2.body.added_milestones) === JSON.stringify(['M11', 'M12', 'M13'])
+        && i31AddedM.length === 3 && i31AddedM.every((id) => !i31PreM.has(id))
         && (i31Apply3.body && i31Apply3.body.added_work_units || []).length === 2
         && i31NewM.length === 6 && i31NewW.length === 14
         && new Set(i31AllIds).size === i31AllIds.length
         && i31NewM.every((m) => m.status === 'todo')
         && i31NewW.every((w) => w.status === 'todo' && w.cost === 0 && w.progress === 0)
-        && i31FinalPlan.main_line.length === 13
-        && Array.isArray(i31FinalPlan.sub_lines.M8) && Array.isArray(i31FinalPlan.sub_lines.M13),
+        && i31FinalPlan.main_line.length === i31PreApply.main_line.length + 6
+        && i31NewM.every((m) => Array.isArray(i31FinalPlan.sub_lines[m.id])),
       JSON.stringify({ m: i31NewM.map((x) => x.id), w: i31NewW.length,
         a2: i31Apply2.status, a3: i31Apply3.status }));
 
@@ -3803,6 +3814,17 @@ async function main() {
   const r35PlanBak = fs.readFileSync(r35PlanFile, 'utf8');
   const r35MsBak = fs.readFileSync(r35MsFile, 'utf8');
   const r35PrdBak = fs.readFileSync(r35PrdFile, 'utf8');
+  /* Id-agnostic baseline: the class asserts on the FRESH ids (pre-state
+     diff), never on the ambient plan size (R35 vs the grown real plan). */
+  const r35PrePlan = JSON.parse(r35PlanBak);
+  const r35PreMSet = new Set(r35PrePlan.milestones.map((m) => String(m.id)));
+  const r35PreWSet = new Set(r35PrePlan.work_units.map((w) => String(w.id)));
+  const r35PreRelCount = (r35PrePlan.relations || []).length;
+  const r35NewMs = (s) => s.plan.milestones.map((m) => String(m.id)).filter((id) => !r35PreMSet.has(id));
+  const r35NewWs = (s) => s.plan.work_units.map((w) => String(w.id)).filter((id) => !r35PreWSet.has(id));
+  let r35M = '';
+  let r35W1 = '';
+  let r35W2 = '';
   const r35Read = () => ({
     plan: JSON.parse(fs.readFileSync(r35PlanFile, 'utf8')),
     ms: JSON.parse(fs.readFileSync(r35MsFile, 'utf8')),
@@ -3866,52 +3888,56 @@ async function main() {
       if (b) b.click();
       return true;
     })()`);
-    const r35C1 = await r35Poll((s) => s.plan.milestones.some((m) => String(m.id) === 'M8'));
+    const r35C1 = await r35Poll((s) => r35NewMs(s).length >= 1);
     const r35S1 = r35Read();
-    const r35Blk1 = r35PrdBlock(r35S1.prd, 'M8');
+    r35M = (r35NewMs(r35S1)[0] || '');
+    const r35Blk1 = r35PrdBlock(r35S1.prd, r35M);
     const r35GateC1 = r35Gate();
-    PASS('CREATE class: G2 [+] lands M8 across plan + evidence + PRD block in one commit; both gates green after the class',
-      r35C1 && Array.isArray(r35S1.plan.sub_lines.M8)
-        && r35S1.plan.main_line[r35S1.plan.main_line.length - 1] === 'M8'
+    PASS('CREATE class: G2 [+] lands the fresh M id across plan + evidence + PRD block in one commit; both gates green after the class',
+      r35C1 && Array.isArray(r35S1.plan.sub_lines[r35M])
+        && r35S1.plan.main_line[r35S1.plan.main_line.length - 1] === r35M
         && (r35S1.plan.goals || []).some((g) => Array.isArray(g.milestone_ids)
-          && g.milestone_ids.map(String).indexOf('M8') >= 0)
-        && r35S1.plan.milestones.some((m) => m.id === 'M8' && m.status === 'pending')
-        && r35S1.ms.milestones.some((m) => m.id === 'M8' && m.status === 'pending')
-        && r35Blk1.indexOf('### M8:') === 0
+          && g.milestone_ids.map(String).indexOf(r35M) >= 0)
+        && r35S1.plan.milestones.some((m) => m.id === r35M && m.status === 'pending')
+        && r35S1.ms.milestones.some((m) => m.id === r35M && m.status === 'pending')
+        && r35Blk1.indexOf('### ' + r35M + ':') === 0
         && ['- Status: pending', 'Depends on:', 'Type:', 'Has external deps:',
           'Files:', 'Completion:', 'Verify:'].every((f) => r35Blk1.indexOf(f) >= 0)
         && r35GateC1.ok,
-      'created=' + r35C1 + ' blockLines=' + r35Blk1.split('\n').length
+      'created=' + r35C1 + ' freshM=' + r35M + ' blockLines=' + r35Blk1.split('\n').length
         + ' | ' + r35GateC1.al + ' | ' + r35GateC1.bl);
 
-    /* ---- CREATE class, part 2: [+] on the empty M8 ships the gate-X pair ---- */
-    await until(`!!document.querySelector('.ms-goal-row[data-kind=ms][data-node="M8"] [data-add="wu"]')`,
+    /* ---- CREATE class, part 2: [+] on the empty fresh M ships the gate-X pair ---- */
+    await until(`!!document.querySelector('.ms-goal-row[data-kind=ms][data-node="${r35M}"] [data-add="wu"]')`,
       (v) => v === true, 4000);
     await js(`(() => {
-      const b = document.querySelector('.ms-goal-row[data-kind=ms][data-node="M8"] [data-add="wu"]');
+      const b = document.querySelector('.ms-goal-row[data-kind=ms][data-node="${r35M}"] [data-add="wu"]');
       if (b) b.click();
       return true;
     })()`);
-    const r35C2 = await r35Poll((s) => s.plan.work_units.some((w) => w.id === 'W19')
-      && s.plan.work_units.some((w) => w.id === 'W20'));
+    const r35C2 = await r35Poll((s) => r35NewWs(s).length >= 2);
+    const r35S1b = r35Read();
+    const r35Pair = r35NewWs(r35S1b).sort();
+    r35W1 = r35Pair[0] || '';
+    r35W2 = r35Pair[1] || '';
     let r35Rows = [];
     try {
       r35Rows = r35Conn.prepare(
-        "SELECT id, status, progress FROM tasks WHERE id IN ('W19','W20') ORDER BY id")
+        "SELECT id, status, progress FROM tasks WHERE id IN ('" + r35W1 + "','" + r35W2 + "') ORDER BY id")
         .all().map((r) => ({ id: String(r.id), status: String(r.status), progress: Number(r.progress) }));
     } catch (e) {
       r35Rows = [{ id: 'ERR', status: String(e), progress: -1 }];
     }
     const r35GateC2 = r35Gate();
-    PASS('CREATE class: M8 [+] ships the gate-X pair W19+W20 (pending / 0 placeholders), task rows land, both gates green',
+    PASS('CREATE class: the fresh M [+] ships the gate-X pair (pending / 0 placeholders), task rows land, both gates green',
       r35C2 && r35Rows.length === 2
         && r35Rows.every((r) => r.status === 'pending' && r.progress === 0)
         && r35GateC2.ok,
-      JSON.stringify(r35Rows) + ' | ' + r35GateC2.al + ' | ' + r35GateC2.bl);
+      JSON.stringify({ pair: [r35W1, r35W2], rows: r35Rows }) + ' | ' + r35GateC2.al + ' | ' + r35GateC2.bl);
 
     /* ---- UPDATE class (human path: the drawer's Save) ---- */
     await js(`(() => {
-      const row = document.querySelector('.ms-goal-row[data-kind=ms][data-node="M8"]');
+      const row = document.querySelector('.ms-goal-row[data-kind=ms][data-node="${r35M}"]');
       if (!row) return false;
       row.click();
       const st = document.getElementById('ndStatus');
@@ -3925,14 +3951,14 @@ async function main() {
       return true;
     })()`);
     const r35U1 = await r35Poll((s) => {
-      const m = s.plan.milestones.filter((x) => x.id === 'M8')[0];
+      const m = s.plan.milestones.filter((x) => x.id === r35M)[0];
       return !!m && m.status === 'in_progress' && m.notes === 'R32 update probe';
     });
     const r35S2 = r35Read();
-    const r35Blk2 = r35PrdBlock(r35S2.prd, 'M8');
-    const r35M8Ev = r35S2.ms.milestones.filter((m) => m.id === 'M8')[0];
+    const r35Blk2 = r35PrdBlock(r35S2.prd, r35M);
+    const r35M8Ev = r35S2.ms.milestones.filter((m) => m.id === r35M)[0];
     await js(`(() => {
-      const row = document.querySelector('.ms-goal-row[data-kind=wu][data-node="W19"]');
+      const row = document.querySelector('.ms-goal-row[data-kind=wu][data-node="${r35W1}"]');
       if (!row) return false;
       row.click();
       const st = document.getElementById('ndStatus');
@@ -3946,19 +3972,19 @@ async function main() {
       return true;
     })()`);
     const r35U2 = await r35Poll((s) => {
-      const w = s.plan.work_units.filter((x) => x.id === 'W19')[0];
+      const w = s.plan.work_units.filter((x) => x.id === r35W1)[0];
       return !!w && w.status === 'in_progress' && Number(w.progress) === 40
         && w.notes === 'R32 unit probe';
     });
     let r35W19 = null;
-    try { r35W19 = r35Conn.prepare("SELECT status, progress FROM tasks WHERE id='W19'").get(); }
+    try { r35W19 = r35Conn.prepare("SELECT status, progress FROM tasks WHERE id='" + r35W1 + "'").get(); }
     catch (_e) { r35W19 = null; }
     const r35PreBad = fs.readFileSync(r35PlanFile, 'utf8');
     const r35UBad = await api('PUT', '/api/plan/structure',
-      { kind: 'update-node', id: 'W19', patch: { progress: 100 } });
+      { kind: 'update-node', id: r35W1, patch: { progress: 100 } });
     const r35PostBad = fs.readFileSync(r35PlanFile, 'utf8');
     const r35GateU = r35Gate();
-    PASS('UPDATE class: Save moves M8 status to PRD+evidence+plan and W19 to plan+task row; progress=100 refused 400 zero-write; both gates green',
+    PASS('UPDATE class: Save moves the fresh M status to PRD+evidence+plan and the fresh W to plan+task row; progress=100 refused 400 zero-write; both gates green',
       r35U1 && r35U2
         && !!r35M8Ev && r35M8Ev.status === 'in_progress'
         && r35Blk2.indexOf('- Status: in_progress') >= 0
@@ -3977,13 +4003,13 @@ async function main() {
        the relation never exists at rest. */
     const r35ProvPlan = JSON.parse(fs.readFileSync(r35PlanFile, 'utf8'));
     (Array.isArray(r35ProvPlan.relations) ? r35ProvPlan.relations : (r35ProvPlan.relations = []))
-      .push({ from: 'W19', to: 'W20', type: 'FS', lag: 0 });
+      .push({ from: r35W1, to: r35W2, type: 'FS', lag: 0 });
     fs.writeFileSync(r35PlanFile, JSON.stringify(r35ProvPlan, null, 2) + '\n');
     const r35ProvMs = JSON.parse(fs.readFileSync(r35MsFile, 'utf8'));
     (Array.isArray(r35ProvMs.relations) ? r35ProvMs.relations : (r35ProvMs.relations = []))
-      .push({ from: 'W19', to: 'W20', type: 'FS', lag: 0 });
+      .push({ from: r35W1, to: r35W2, type: 'FS', lag: 0 });
     fs.writeFileSync(r35MsFile, JSON.stringify(r35ProvMs, null, 2) + '\n');
-    const r35EdgePut = await api('PUT', '/api/task-deps', { from: 'W19', to: 'W20', type: 'FS', lag: 0 });
+    const r35EdgePut = await api('PUT', '/api/task-deps', { from: r35W1, to: r35W2, type: 'FS', lag: 0 });
     await js(`(async () => { await CP.refreshPlan(); return true; })()`);
     await sleep(350);
 
@@ -3992,8 +4018,8 @@ async function main() {
     const r35PreDMs = fs.readFileSync(r35MsFile, 'utf8');
     const r35PreDPrd = fs.readFileSync(r35PrdFile, 'utf8');
     const r35Dlg1 = await js(`(() => {
-      const row = document.querySelector('.ms-goal-row[data-kind=wu][data-node="W19"]');
-      if (!row) return { ok: false, reason: 'no W19 row' };
+      const row = document.querySelector('.ms-goal-row[data-kind=wu][data-node="${r35W1}"]');
+      if (!row) return { ok: false, reason: 'no fresh W row' };
       row.click();
       const del = document.getElementById('ndDelete');
       if (!del) return { ok: false, reason: 'no delete button' };
@@ -4006,7 +4032,7 @@ async function main() {
       if (cancel) cancel.click();
       const closed = !!layer && layer.classList.contains('hidden');
       return { ok: true, open, closed,
-        rel: text.indexOf('1 relation(s)') >= 0 && text.indexOf('W19 -> W20 (FS)') >= 0,
+        rel: text.indexOf('1 relation(s)') >= 0 && text.indexOf('${r35W1} -> ${r35W2} (FS)') >= 0,
         childLine: text.indexOf('no child rows') >= 0,
         cancelLine: text.indexOf('Cancel writes nothing') >= 0,
         drawerStill: !!CP.openNode() };
@@ -4037,7 +4063,7 @@ async function main() {
     })()`);
     const r35PostD0P = fs.readFileSync(r35PlanFile, 'utf8');
     const r35PostD0M = fs.readFileSync(r35MsFile, 'utf8');
-    PASS('DELETE refuses to orphan M8 at 1 work unit (PRD gate X floor): refusal toast, drawer stays open, zero writes',
+    PASS('DELETE refuses to orphan the fresh M at 1 work unit (PRD gate X floor): refusal toast, drawer stays open, zero writes',
       /would keep 1 work unit/.test(r35Dlg2.toast) && r35Dlg2.drawer && r35Dlg2.modalClosed
         && r35PostD0P === r35PreD && r35PostD0M === r35PreDMs
         && fs.readFileSync(r35PrdFile, 'utf8') === r35PreDPrd,
@@ -4047,8 +4073,8 @@ async function main() {
        the cascade button runs the four-store delete, and the gates go green
        again - the DELETE class assertion. */
     const r35Dlg3 = await js(`(() => {
-      const row = document.querySelector('.ms-goal-row[data-kind=ms][data-node="M8"]');
-      if (!row) return { ok: false, reason: 'no M8 row' };
+      const row = document.querySelector('.ms-goal-row[data-kind=ms][data-node="${r35M}"]');
+      if (!row) return { ok: false, reason: 'no fresh M row' };
       row.click();
       const del = document.getElementById('ndDelete');
       if (!del) return { ok: false, reason: 'no delete button' };
@@ -4058,29 +4084,29 @@ async function main() {
       const go = sheet ? sheet.querySelector('#ndDoDelete') : null;
       if (go) go.click();
       return { ok: true,
-        kids: text.indexOf('2 child row(s)') >= 0 && text.indexOf('W19, W20') >= 0,
-        rel: text.indexOf('1 relation(s)') >= 0 && text.indexOf('W19 -> W20 (FS)') >= 0 };
+        kids: text.indexOf('2 child row(s)') >= 0 && text.indexOf('${r35W1}') >= 0 && text.indexOf('${r35W2}') >= 0,
+        rel: text.indexOf('1 relation(s)') >= 0 && text.indexOf('${r35W1} -> ${r35W2} (FS)') >= 0 };
     })()`);
-    const r35D1 = await r35Poll((s) => !s.plan.milestones.some((m) => m.id === 'M8')
-      && !s.plan.work_units.some((w) => w.id === 'W19')
-      && !s.plan.work_units.some((w) => w.id === 'W20'));
+    const r35D1 = await r35Poll((s) => !s.plan.milestones.some((m) => m.id === r35M)
+      && !s.plan.work_units.some((w) => w.id === r35W1)
+      && !s.plan.work_units.some((w) => w.id === r35W2));
     const r35S3 = r35Read();
     let r35RowsGone = false;
     let r35EdgeGone = false;
     try {
-      r35RowsGone = r35Conn.prepare("SELECT COUNT(*) AS n FROM tasks WHERE id IN ('W19','W20')").get().n === 0;
+      r35RowsGone = r35Conn.prepare("SELECT COUNT(*) AS n FROM tasks WHERE id IN ('" + r35W1 + "','" + r35W2 + "')").get().n === 0;
       r35EdgeGone = r35Conn.prepare(
-        "SELECT COUNT(*) AS n FROM task_deps WHERE (from_id='W19' AND to_id='W20') OR (from_id='W20' AND to_id='W19')")
+        "SELECT COUNT(*) AS n FROM task_deps WHERE (from_id='" + r35W1 + "' AND to_id='" + r35W2 + "') OR (from_id='" + r35W2 + "' AND to_id='" + r35W1 + "')")
         .get().n === 0;
     } catch (_e) { /* surfaced as false below */ }
     const r35GateD = r35Gate();
-    PASS('DELETE class (confirm): cascade removes M8 + W19/W20 + the relation + PRD block + evidence membership + task rows together; both gates green after the class',
+    PASS('DELETE class (confirm): cascade removes the fresh M + pair + the relation + PRD block + evidence membership + task rows together; both gates green after the class',
       r35Dlg3.ok && r35Dlg3.kids && r35Dlg3.rel && r35D1
-        && r35PrdBlock(r35S3.prd, 'M8') === ''
-        && !r35S3.ms.milestones.some((m) => m.id === 'M8')
-        && (r35S3.plan.relations || []).length === 16
+        && r35PrdBlock(r35S3.prd, r35M) === ''
+        && !r35S3.ms.milestones.some((m) => m.id === r35M)
+        && (r35S3.plan.relations || []).length === r35PreRelCount
         && !r35S3.plan.goals.some((g) => Array.isArray(g.milestone_ids)
-          && g.milestone_ids.map(String).indexOf('M8') >= 0)
+          && g.milestone_ids.map(String).indexOf(r35M) >= 0)
         && r35RowsGone && r35EdgeGone && r35GateD.ok,
       JSON.stringify({ dialog: r35Dlg3, rowsGone: r35RowsGone, edgeGone: r35EdgeGone,
         relations: (r35S3.plan.relations || []).length })
@@ -4092,9 +4118,9 @@ async function main() {
     if (r35Conn) {
       try {
         /* Row-level DML only - the panel.db trio is never file-copied. */
-        r35Conn.prepare("DELETE FROM tasks WHERE id IN ('W19','W20')").run();
+        r35Conn.prepare("DELETE FROM tasks WHERE id IN ('" + r35W1 + "','" + r35W2 + "')").run();
         r35Conn.prepare(
-          "DELETE FROM task_deps WHERE from_id IN ('W19','W20') OR to_id IN ('W19','W20')").run();
+          "DELETE FROM task_deps WHERE from_id IN ('" + r35W1 + "','" + r35W2 + "') OR to_id IN ('" + r35W1 + "','" + r35W2 + "')").run();
       } catch (_e) { /* restore still runs */ }
       try { r35Conn.close(); } catch (_e) { /* already closed */ }
       r35Conn = null;

@@ -1,5 +1,5 @@
 schema: ai-project-ops.capabilities/1.0
-asof: 2026-11-18T16:00
+asof: 2026-12-02T14:00
 
 ## Standing precedence
 

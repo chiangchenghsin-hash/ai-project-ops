@@ -15,8 +15,43 @@
 > files may not).
 
 ## Scoreboard
-PASS 66 / FAIL 1
+PASS 67 / FAIL 1
 Score-baseline (frozen 2026-11-28): derived counts entries by last Re-check verdict, else by an un-pending Act verdict; the hand header predates the Re-check format - offset = -14/0 (G9 GAPFIX; frozen, must not move again).
+
+### 2026-12-02 RELEASE-LOCK - test, package, publish to GitHub (v1.13.0) (by: main)
+Scope (human order "test, package, publish to GitHub" 2026-12-02; the pipeline is docs/RELEASE-CHECKLIST.md - cite, never restate):
+1. Reconcile the divergent remote BEFORE publishing: origin/main carries 0bafc2a (2026-11-17 partial CI transport during a network outage) which local master lacks; merge it in with a merge commit - NEVER rebase, because the ledger pins eda2736 and a rebase would orphan that cite.
+2. Version 1.13.0 in all three sites (SKILL.md frontmatter, CHANGELOG entry, README "New in 1.13.0" block) - the SKILL.md field is stale at 1.11.0 while CHANGELOG already carries 1.12.0; the release version is 1.13.0. Release text is factual; the banned claims stay absent; promotion-gate wording intact (shipping is not narrative).
+3. Release gates per the checklist: validate_skill, localize_check, py_compile, node --check verify.js, node --test tests/ (53/53 expected), frontmatter/links/leaks, runtime-state scan (no *.db/*.pid/profiles in tree or zip).
+4. E2E on real Chrome in the main session: node scripts/verify.js, PASS lines pasted.
+5. Package: python scripts/package.py --out release/ai-project-ops-1.13.0.zip (PACKAGE PASS) + sibling .sha256 outside the archive + zip spot-check (bumped version inside, no forbidden entries, no nested zip).
+6. Publish: release commit (carrying the 2026-12-02 I-046 ledger tail + the bump) + annotated tag v1.13.0; push master:main + tag through the git credential store; GitHub release carrying the zip + .sha256 (the machine credential is used for auth, its value is never echoed or recorded); then re-download the asset and verify against the sibling sha256. If the upload path is unreachable, the exact human command is left open with the cause named - never a silent skip.
+Acceptance:
+1. Both histories present (0bafc2a reachable; eda2736 sha unchanged) - git log pasted.
+2. Three version sites read 1.13.0; CHANGELOG entry lists the shipped line; zero banned-claim strings in the published text (grep pasted).
+3. Checklist battery green with pasted outputs.
+4. verify.js E2E PASS lines pasted.
+5. PACKAGE PASS + sha256 + spot-check pasted.
+6. main + v1.13.0 on origin; the release asset re-downloaded and sha256-matched (or the open human command with its cause).
+Red lines: the banned claims ("20-40% token savings", "30k agents") appear in NO published text; no secret value in any report or ledger; cc-switch red lines unchanged; the R4-COMMIT write-boundary scan discipline repeats on this release commit.
+Budget: 0 USD.
+
+### 2026-12-02 12:48 I-046 - cc-switch MCP test red: bare-command spawn hardened to absolute path (tier S, by: main)
+- commit: - (machine config outside the repo; the fix lives in the cc-switch db + <HOME>/.claude.json, never in git)
+- **P/D**: Human report "this MCP is dead, check the cc-switch settings" (deepseek-search-everywhere); first read "tool calls error in session", corrected mid-turn to "sessions work, cc-switch connectivity test stays red". Audit: cc-switch db (mcp_servers + settings + common_config) vs <HOME>/.claude.json + sibling host configs + cc-switch log (4.0.47 update + db v28->v30 migration at 11:23) + transcripts back to 11-16; live end-to-end calls; root cause reproduced; hardened command uvx -> absolute <HOME>/.local/bin/uvx.exe for deepseek-search-everywhere + fetch-1 in BOTH stores with pre-edit backups under <HOME>/.cc-switch/backups/. Off-plan human request: post-hoc registered as I-046 (TaskCreate surface absent in this harness; I17 shadow counts it emergent). Non-goals: rows beyond the named two, hosting redesign.
+- **C** Check (pasted evidence):
+```
+end-to-end (session context, pre-fix): deepseek_check_balance -> ok=true total_balance=28.22 CNY; deepseek_search "Model Context Protocol" -> count=2 cost_usd=0.00075 -> server + key + package healthy; failure surface isolated to the cc-switch test
+root-cause repro (bare command, empty env = the cc-switch test condition): env -i uvx deepseek-search-everywhere-mcp -> exit=127 "env: 'uvx': No such file or directory" -> spawn fails before any server-side log; matches cc-switch.log 2026-12-02 11:49-11:54 ("Service initialized as client" for chrome_devtools / cdp-knowledge / github-mcp-server = absolute-path commands; ZERO init lines for the uvx rows)
+fix verify (absolute path, empty env): env -i <HOME>/.local/bin/uvx.exe deepseek-search-everywhere-mcp -> exit=0, empty stderr; cold start full env 0.9s (real 0m0.910s)
+store verify post-edit: both rows in cc-switch db AND <HOME>/.claude.json read back command=<HOME>/.local/bin/uvx.exe; mcpServers.count=14 unchanged; key present (redacted); db written via X'hex' and re-parsed clean
+backups: <HOME>/.cc-switch/backups/claude.json.bak-20261202-mcpharden + mcp-server-config.pre-20261202-mcpharden.json
+issue step: node scripts/issue.js add -> "PASS  issue added :: I-046"
+pre-edit battery: DISCIPLINE SELFTEST: 65/65 passed RESULT: PASS; Text files scanned: 247 / CJK_COUNT=0; validate_skill cjk=0 leaks=0
+```
+- **A** Act: **PASS (pending re-check)**. Lesson: a command that resolves only through inherited PATH is env-dependent twice over - a host spawning with the config env block (no PATH) dies at spawn with no server-side error to read, while PATH-inheriting clients keep working, so one row reads "dead" and "fine" at once; absolute commands make rows host-independent. Residuals: human re-tests the cc-switch light after an app restart (drops cached row state); db rows File System/Puppeteer/memory/context7/sequential-thinking store bare npx and share the pattern (same one-line fix if red); the superseded "call errors in session" read was never evidenced - if tool-call errors recur, capture the exact error text.
+
+Re-check (main): node scripts/selftest-discipline.js -> 65/65 RESULT: PASS; plan-sync --check -> 45/45 (SCORE hand=67/1 derived=81/1 offset=-14/0); localize_check -> 247 files CJK_COUNT=0; validate_skill -> cjk=0 leaks=0; discipline-gate -> PASS (10 hard / 6 soft) GATE_EXIT=0 — all on the tree carrying this entry — PASS
 
 ### 2026-11-30 R4-COMMIT-LOCK - release commit under the R-4 authorization (by: main)
 Scope (human order "R-4 released, commit" 2026-11-30 - the first commit since d206f7d; authorization is commit-only):

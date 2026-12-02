@@ -540,6 +540,17 @@
       "status": "done",
       "opened": "2026-11-28T04:03:49.474Z",
       "updated": "2026-11-28T05:20:22.751Z"
+    },
+    {
+      "id": "I-046",
+      "title": "cc-switch MCP test red for bare-command stdio rows (deepseek-search-everywhere / fetch-1) - hardened to absolute path",
+      "source": "human chat 2026-12-02 (mid-turn correction: sessions work; cc-switch connectivity test red)",
+      "detail": "Root cause reproduced: cc-switch test spawns the server with the config env block only (no PATH), so a bare command cannot resolve - env -i uvx -> exit 127 'uvx': No such file or directory; Claude Code inherits full PATH so sessions work. Fix 2026-12-02: command uvx -> absolute <HOME>/.local/bin/uvx.exe for both rows in cc-switch db mcp_servers AND <HOME>/.claude.json (pre-edit backups under <HOME>/.cc-switch/backups/). Verified: empty-env absolute-path spawn exit 0. Residual: human re-tests the connectivity light in cc-switch UI after app restart; DB rows File System/Puppeteer/memory/context7/sequential-thinking store bare npx and share the pattern - same one-line fix if they show red.",
+      "reply": "",
+      "enddate": "",
+      "urgent": 0,
+      "status": "open",
+      "opened": "2026-12-02T04:44:49.303Z"
     }
   ]
 }

@@ -98,6 +98,26 @@
       "verdict": "SKIP",
       "action": "subagent-stop skip",
       "source": "SubagentStop"
+    },
+    {
+      "at": "2026-11-30T09:27:45.806Z",
+      "file": "docs\\evidence\\handback\\ac72de20528912cd4.md",
+      "budget": 20,
+      "body_lines": 0,
+      "pointer_lines": 0,
+      "verdict": "SKIP",
+      "action": "subagent-stop skip",
+      "source": "SubagentStop"
+    },
+    {
+      "at": "2026-12-02T04:51:24.633Z",
+      "file": "docs\\evidence\\handback\\a98a0b4bf1bfa2b6c.md",
+      "budget": 20,
+      "body_lines": 0,
+      "pointer_lines": 0,
+      "verdict": "SKIP",
+      "action": "subagent-stop skip",
+      "source": "SubagentStop"
     }
   ]
 }

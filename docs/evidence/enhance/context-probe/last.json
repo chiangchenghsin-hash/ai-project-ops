@@ -1,29 +1,29 @@
 {
   "schema": "ai-project-ops.context-probe/1.0",
-  "at": "2026-11-30T09:04:38.892Z",
+  "at": "2026-12-02T04:51:03.924Z",
   "source": "stop-hook",
-  "session_id": "092f6097-41a8-4fa5-92bf-3fea6d7d93a8",
+  "session_id": "d4a14173-e5e4-4618-a1bf-a88bb9958872",
   "hook": true,
-  "transcript": "<HOME>/.claude/projects/f--Papaer-ai-project-ops/092f6097-41a8-4fa5-92bf-3fea6d7d93a8.jsonl",
+  "transcript": "<HOME>/.claude/projects/f--Papaer-ai-project-ops/d4a14173-e5e4-4618-a1bf-a88bb9958872.jsonl",
   "transcript_exists": true,
-  "lines": 5189,
+  "lines": 384,
   "measured": {
-    "input": 1221,
-    "cache_read": 311680,
+    "input": 446,
+    "cache_read": 223488,
     "cache_creation": 0,
-    "output": 936,
-    "total": 312901,
+    "output": 793,
+    "total": 223934,
     "formula": "input + cache_read + cache_creation"
   },
   "estimate": {
     "grade": "ADVISORY-ONLY (never gated)",
     "chars_per_token": 4,
-    "L0_bytes": 51245,
-    "L1_bytes": 18846207,
-    "L2_bytes": 41620,
-    "L0_tokens_est": 12811,
-    "L1_tokens_est": 4711552,
-    "L2_tokens_est": 10405
+    "L0_bytes": 1236,
+    "L1_bytes": 1942459,
+    "L2_bytes": 42742,
+    "L0_tokens_est": 309,
+    "L1_tokens_est": 485615,
+    "L2_tokens_est": 10686
   },
   "advisory": {
     "autocompact_buffer_estimate_pct": 22.5,

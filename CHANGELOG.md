@@ -2,6 +2,34 @@
 
 All notable changes to this skill package. Versions follow semver.
 
+## 1.13.0 - 2026-12-02 (enhance line: discipline hooks, shadow gauges, quality loop, cloud-track spec)
+
+- **Seven-key hooks install + discipline gate (E-series)**: project-level
+  `UserPromptSubmit` / `Stop` / `PreCompact` / `SessionStart(compact)` /
+  `TaskCreated` / `TaskCompleted` / `SubagentStop` keys
+  (`hooks/settings.fragment.json` + `merge-hooks.py` v1.1.0, format-aware
+  merge with `<SKILL_ROOT>` substitution); Stop-chain invariants I1-I17 with
+  shadow gauges - I11 context budget, I15 provider reconciliation, I14
+  memory index queue - that report and never block; handback budget enforced
+  at the subagent stop (I13-a).
+- **Evidence-chain probes (read-only)**: `scripts/context-gate.js`
+  (gate-grade transcript usage totals; calibration window with pre-registered
+  T1/T2 thresholds), `scripts/ccs_probe.js` (cc-switch two-grain
+  reconciliation per provider with a key-pattern write-boundary gate),
+  `scripts/memory-audit.js` (four memory surfaces; advisory compression
+  queue for the 200-line / 25KB index cap).
+- **Quality loop (R7) + PHASE-2 spec**:
+  `docs/evidence/enhance/quality-loop.md` registers the presence-gated
+  30-day re-check job with the cycle-1 monthly report (emergence 2/31) and
+  the A5 version-drift / crash-recovery drill slots;
+  `references/cloud-track.md` specifies the cloud-track control surface
+  (Projects coordinator ledger contract, defer-queue route notes, managed-
+  settings hook seeding).
+- **Plan-line close (M1-M12)**: GAPFIX gap batch, milestone-boundary
+  deviation three questions with the M11 receipt ruling, SCORE coherence
+  check in `plan-sync --check`, and the R-4 write-boundary commit scan
+  discipline (fixture-shaped strings disclosed by file).
+
 ## 1.12.0 - 2026-11-18 (capabilities add-on registry + reply delivery)
 
 - **Capabilities add-on registry (CAPS-01, I-041 R39)**: two OPTIONAL skill

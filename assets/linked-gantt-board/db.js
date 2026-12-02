@@ -1327,18 +1327,25 @@ function validatePlanStructure(plan) {
     if (!(Number(m.start_offset_h) < Number(m.end_offset_h))) fail(id + ': offsets');
   });
 
-  /* Relations: frozen types, no dangling ids, acyclic (gate E plan side). */
+  /* Relations: frozen types, no dangling ids, acyclic (gate E plan side).
+     E15 schema: discovered_by/spawned_from are attribution edges - additive
+     types that record provenance, not sequence; they stay out of the acyclic
+     pass (same semantics as prd-to-action gate X). */
   const rels = Array.isArray(plan.relations) ? plan.relations : [];
   const relTypeOk = ['FS', 'SS', 'FF', 'SF'];
+  const attrTypes = ['discovered_by', 'spawned_from'];
   rels.forEach((r) => {
     if (!wSet.has(String(r.from))) fail('dangling relation from ' + r.from);
     if (!wSet.has(String(r.to))) fail('dangling relation to ' + r.to);
-    if (relTypeOk.indexOf(String(r.type)) < 0) fail('bad relation type: ' + r.type);
+    if (relTypeOk.indexOf(String(r.type)) < 0 && attrTypes.indexOf(String(r.type)) < 0) {
+      fail('bad relation type: ' + r.type);
+    }
   });
+  const depRels = rels.filter((r) => attrTypes.indexOf(String(r.type)) < 0);
   const indeg = {};
   const adj = {};
   wIds.forEach((id) => { indeg[id] = 0; adj[id] = []; });
-  rels.forEach((r) => {
+  depRels.forEach((r) => {
     const a = String(r.from); const b = String(r.to);
     adj[a].push(b); indeg[b] += 1;
   });

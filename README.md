@@ -43,6 +43,13 @@ unattended automation. Ships as a Claude Code / WorkBuddy skill.
 | `docs/TRIGGER-REGRESSION.md` | 25 positive / 10 negative trigger phrases + pass rule |
 | `CHANGELOG.md` | Release history |
 
+**New in 1.13.0.** The enhance line lands: project-level discipline hooks
+(seven keys including the SubagentStop handback budget), shadow gauges for
+context / provider reconciliation / memory that report and never block, the
+presence-gated R7 quality loop with its first monthly report and drill slots,
+and the PHASE-2 cloud-track control-surface spec. See
+[CHANGELOG.md](CHANGELOG.md).
+
 **New in 1.5.0 (C7).** The PRD-to-action backbone makes `docs/PRD.md`,
 `docs/evidence/milestones.json` and
 `assets/linked-gantt-board/data/milestone-plan.json` the single source for
